@@ -131,7 +131,6 @@ MONITOR = [
     ("Global indices", "Hang Seng", "y", "^HSI", "px"),
     ("Global indices", "HS Tech (3033 ETF)", "y", "3033.HK", "px"),
     ("Global indices", "Shanghai Composite", "y", "000001.SS", "px"),
-    ("Global indices", "CSI 300", "y", "000300.SS", "px"),
     ("Global indices", "Nikkei 225", "y", "^N225", "px"),
     ("Global indices", "KOSPI", "y", "^KS11", "px"),
     ("Global indices", "ASX 200", "y", "^AXJO", "px"),
@@ -157,11 +156,11 @@ MONITOR = [
     ("Spreads", "Inv-grade spread", "f", "ig_spread", "yld"),
     ("FX", "Dollar index", "y", "DX-Y.NYB", "px"),
     ("FX", "USD/HKD", "y", "HKD=X", "px"),
-    ("FX", "HKD/CNH", "calc", ("/", "USDCNH=X", "HKD=X"), "px"),
+    ("FX", "HKD/CNH", "calc", ("/", "CNH=X", "HKD=X"), "px"),
     ("FX", "EUR/USD", "y", "EURUSD=X", "px"),
     ("FX", "USD/JPY", "y", "USDJPY=X", "px"),
     ("FX", "GBP/USD", "y", "GBPUSD=X", "px"),
-    ("FX", "USD/CNH", "y", "USDCNH=X", "px"),
+    ("FX", "USD/CNH", "y", "CNH=X", "px"),
     ("FX", "AUD/USD", "y", "AUDUSD=X", "px"),
     ("Commodity futures", "Gold", "y", "GC=F", "px"),
     ("Commodity futures", "Silver", "y", "SI=F", "px"),
@@ -811,9 +810,10 @@ def macro_regime(m: dict[str, pd.Series]) -> dict:
                   0 if real is None else (1 if real < 2 else -1), "Fed funds minus CPI inflation"))
     nl = None
     if all(k in m for k in ("fed_assets", "tga", "rrp")):
-        w = (m["fed_assets"] / 1000).resample("W").last()          # $m -> $bn
-        nl_series = (w - m["tga"].resample("W").last().reindex(w.index).ffill()
-                     - m["rrp"].resample("W").last().reindex(w.index).ffill()).dropna()
+        bn = lambda x: x / 1000 if x.dropna().median() > 50_000 else x   # FRED mixes $m (WALCL, WTREGEN) and $bn (RRP)
+        w = bn(m["fed_assets"]).resample("W").last()
+        nl_series = (w - bn(m["tga"]).resample("W").last().reindex(w.index).ffill()
+                     - bn(m["rrp"]).resample("W").last().reindex(w.index).ffill()).dropna()
         nl = change(nl_series, 91)
     conds.append(("netliq", "Net liquidity rising (Fed assets − TGA − RRP, 13 weeks)",
                   f"{nl:+,.0f}bn" if nl is not None else "n/a",
@@ -1361,9 +1361,10 @@ def clean_chain(df: pd.DataFrame, S, T, r, call) -> pd.DataFrame:
         bid, ask, lastp = _num(x.get("bid")), _num(x.get("ask")), _num(x.get("lastPrice"))
         mid = (bid + ask) / 2 if bid > 0 and ask > 0 else _num(x.get("mid")) or lastp
         if mid <= 0: continue
-        K = _num(x.get("strike")); iv = _num(x.get("impliedVolatility"))
-        if not 0.03 < iv < 3:
-            iv = implied_vol(mid, S, K, T, r, call)
+        K = _num(x.get("strike"))
+        iv = implied_vol(mid, S, K, T, r, call)          # from the price itself: Yahoo's own IV is often stale off-hours
+        if iv <= 0:
+            y = _num(x.get("impliedVolatility")); iv = y if 0.03 < y < 3 else 0.0
         out.append({"strike": K, "mid": mid, "iv": iv, "bid": bid, "ask": ask, "oi": int(_num(x.get("openInterest")))})
     return pd.DataFrame(out)
 
@@ -1374,14 +1375,41 @@ def _leg(df: pd.DataFrame, K: float) -> dict | None:
     return {"K": float(row.strike), "mid": float(mid), "bid": bid, "ask": ask, "iv": float(row.iv),
             "oi": int(row.oi), "spread": (ask - bid) / mid if mid > 0 and ask > 0 and bid > 0 else None}
 
-def _strike_for_delta(df, S, T, r, want, call):
+def _strike_for_delta(df, S, T, r, want, call, iv_atm):
+    """Strike nearest the wanted delta, using one at-the-money vol so a single bad quote can't skew the pick."""
     best, bd = None, 9
     for _, x in df.iterrows():
-        iv = float(x.iv)
-        if iv <= 0.01: continue
-        dl = abs(bs(S, float(x.strike), T, r, iv, call)[1])
+        K = float(x.strike)
+        if not 0.6 * S <= K <= 1.6 * S: continue
+        dl = abs(bs(S, K, T, r, iv_atm, call)[1])
         if abs(dl - want) < bd: best, bd = float(x.strike), abs(dl - want)
     return best
+
+def _credit_spread(ch, S, d, call, stop_u, r_free, iv):
+    """Bull put / bear call spread ~45 days out, short strike at the stop. Returns a tuple, or a reason (str)."""
+    e = ch["pick"]["credit"]; calls, puts = ch["expiries"][e]
+    T = max((dt.date.fromisoformat(e) - dt.date.today()).days, 1) / 365
+    side = clean_chain(puts if call else calls, S, T, r_free, not call)
+    if side.empty:
+        return "No usable strikes for a credit spread."
+    short = _leg(side, stop_u if stop_u else S * (1 - d * 0.05))
+    strikes = sorted(side.strike.unique()); i = strikes.index(short["K"])
+    # aim for a spread about 5% of the price wide, at least one strike
+    far = [k for k in strikes if (k < short["K"] if call else k > short["K"])]
+    if not far:
+        return "The credit spread can't be built from the listed strikes."
+    target_w = 0.05 * S
+    long_K = min(far, key=lambda k: abs(abs(short["K"] - k) - target_w))
+    long_ = _leg(side, long_K)
+    credit = short["mid"] - long_["mid"]; width = abs(short["K"] - long_["K"])
+    if credit <= 0.15 * width:
+        return "The credit is too small for the risk at these strikes."
+    kind = "Bull put spread" if call else "Bear call spread"
+    legs = [("Sell", short, "put" if call else "call"), ("Buy", long_, "put" if call else "call")]
+    be = short["K"] - credit if call else short["K"] + credit
+    why = ("Options are expensive (implied vol well above realised), so sell premium instead of buying it. "
+           "The short strike sits at your stop: you keep the credit if the thesis level holds.")
+    return kind, legs, (width - credit) * 100, credit * 100, be, prob_beyond(S, be, T, iv, up=call), why, e
 
 def option_plan(r, chains: dict, r_free: float, earn: dt.date | None, events: list) -> dict | None:
     """Pick an options structure for one idea. Returns a dict for the report, or a reason why not."""
@@ -1411,34 +1439,19 @@ def option_plan(r, chains: dict, r_free: float, earn: dt.date | None, events: li
     call = d > 0
     out = {"und": u, "proxy": u != r.ticker, "inverse": sign < 0, "spot": S, "iv": iv, "rv": rv, "ratio": ratio, "vol": vol,
            "stop_u": stop_u, "target_u": target_u, "wait": r.state == "EARLY"}
-    if vol == "rich":                                     # sell premium with defined risk, short strike at the stop
-        e = ch["pick"]["credit"]; calls, puts = ch["expiries"][e]
-        T = max((dt.date.fromisoformat(e) - dt.date.today()).days, 1) / 365
-        calls, puts = clean_chain(calls, S, T, r_free, True), clean_chain(puts, S, T, r_free, False)
-        side = puts if call else calls
-        short = _leg(side, stop_u if stop_u else S * (1 - d * 0.05))
-        strikes = sorted(side.strike.unique()); i = strikes.index(short["K"]) if short and short["K"] in strikes else None
-        width_i = i - 2 if call else i + 2 if i is not None else None
-        if short is None or width_i is None or not (0 <= width_i < len(strikes)):
-            return {**out, "none": "Couldn't build a credit spread from the listed strikes."}
-        long_ = _leg(side, strikes[width_i])
-        credit = short["mid"] - long_["mid"]; width = abs(short["K"] - long_["K"])
-        if credit <= 0.05 * width:
-            return {**out, "none": "Credit too small for the risk at these strikes."}
-        kind = "Bull put spread" if call else "Bear call spread"
-        legs = [("Sell", short, "put" if call else "call"), ("Buy", long_, "put" if call else "call")]
-        max_loss, max_gain = (width - credit) * 100, credit * 100
-        be = short["K"] - credit if call else short["K"] + credit
-        p_win = prob_beyond(S, be, T, short["iv"] or iv, up=call)
-        why = ("Options are expensive (implied vol well above realised), so sell premium instead of buying it. "
-               "The short strike sits at your stop: you keep the credit if the thesis level holds.")
-        exp = e
-    else:
-        long_K = _strike_for_delta(calls if call else puts, S, T, r_free, 0.60, call)
+    fallback, warn_rr = None, None
+    if vol == "rich":
+        res = _credit_spread(ch, S, d, call, stop_u, r_free, iv)
+        if isinstance(res, str):
+            fallback = res
+        else:
+            kind, legs, max_loss, max_gain, be, p_win, why, exp = res
+    if vol != "rich" or fallback:
+        long_K = _strike_for_delta(calls if call else puts, S, T, r_free, 0.60, call, iv or rv or 0.3)
         long_ = _leg(calls if call else puts, long_K) if long_K else None
         if long_ is None or long_["mid"] <= 0:
             return {**out, "none": "Couldn't price the long option."}
-        if vol == "cheap" or ratio is None:
+        if (vol == "cheap" or ratio is None) and not fallback:
             kind = "Long call" if call else "Long put"
             legs = [("Buy", long_, "call" if call else "put")]
             debit = long_["mid"]; max_loss, max_gain = debit * 100, None
@@ -1455,6 +1468,10 @@ def option_plan(r, chains: dict, r_free: float, earn: dt.date | None, events: li
             debit = long_["mid"] - short["mid"]; width = abs(short["K"] - long_["K"])
             if debit <= 0 or width <= 0:
                 return {**out, "none": "Couldn't build a debit spread from the listed strikes."}
+            if width - debit < 0.75 * debit:
+                warn_rr = f"Payoff is lopsided (risk ${debit * 100:,.0f} to make ${(width - debit) * 100:,.0f}); the target is close, so consider the stock instead."
+            else:
+                warn_rr = None
             kind = "Bull call spread" if call else "Bear put spread"
             legs = [("Buy", long_, "call" if call else "put"), ("Sell", short, "call" if call else "put")]
             max_loss, max_gain = debit * 100, (width - debit) * 100
@@ -1465,7 +1482,7 @@ def option_plan(r, chains: dict, r_free: float, earn: dt.date | None, events: li
         exp = e_debit
     budget = ACCOUNT_SIZE * RISK_PER_IDEA
     n = int(budget // max_loss) if max_loss > 0 else 0
-    warn = []
+    warn = ([warn_rr] if warn_rr else []) + ([f"Options look expensive, but {fallback[0].lower() + fallback[1:].rstrip('.')}; using a debit spread instead."] if fallback else [])
     thin = [f"{a} {k:g} {t}" for a, l, t in legs for k in [l["K"]] if l["oi"] < OPT_MIN_OI or (l["spread"] or 1) > OPT_MAX_SPREAD]
     if thin: warn.append("Thin market on " + ", ".join(thin) + ": use a limit order at mid, don't pay the ask.")
     exp_d = dt.date.fromisoformat(exp)
@@ -1485,7 +1502,7 @@ def option_plan(r, chains: dict, r_free: float, earn: dt.date | None, events: li
                             f"({int(budget // alt)} contract{'s' if int(budget // alt) != 1 else ''} fit the 1% budget), capping the gain at the target.")
     if sign < 0: warn.append(f"{u} moves opposite to {r['name']}, so the {r.direction.lower()} idea uses {'calls' if call else 'puts'} on {u}.")
     return {**out, "kind": kind, "expiry": exp, "dte": (exp_d - dt.date.today()).days, "legs": legs,
-            "net": legs[0][1]["mid"] - (legs[1][1]["mid"] if len(legs) > 1 else 0), "credit": vol == "rich",
+            "net": legs[0][1]["mid"] - (legs[1][1]["mid"] if len(legs) > 1 else 0), "credit": vol == "rich" and not fallback,
             "max_loss": max_loss, "max_gain": max_gain, "be": be, "be_move": be / S - 1, "p_win": p_win,
             "contracts": n, "budget": budget, "why": why, "warn": warn}
 
@@ -1535,8 +1552,10 @@ def build_monitor(macro: dict, prices: dict) -> list[dict]:
                 s = (sa - sb if op == "-" else sa / sb) * k
         else:
             s = _mon_series(ident, macro, prices)
-        if (s is None or s.empty) and len(row) > 5:
-            s = _mon_series(row[5], macro, prices)
+        if len(row) > 5:                                  # Yahoo fallback: use it if FRED is missing or older
+            alt = _mon_series(row[5], macro, prices)
+            if alt is not None and not alt.empty and (s is None or s.empty or alt.index[-1].normalize() > s.index[-1].normalize()):
+                s = alt
         if s is None or len(s.dropna()) < 5:
             rows.append({"group": grp, "label": label, "unit": unit, "last": None}); continue
         s = s.dropna(); s = s[~s.index.duplicated(keep="last")]
@@ -2233,6 +2252,9 @@ def main():
             R0 = macro_regime(fill_macro_gaps(dict(macro), prices)[0])
             short_ = scan_shortlist(cands, prices, macro, sec, R0, SCAN["shortlist"])
             extra = [(t, names[t], "Stocks", "stock", "SPY") for t in short_]
+            for i_, u_ in enumerate(UNIVERSE):            # proper company names for the core list too
+                if u_[3] == "stock" and u_[1] == u_[0] and u_[0] in names:
+                    UNIVERSE[i_] = (u_[0], names[u_[0]]) + tuple(u_[2:])
             scan_stats["shortlist"] = len(short_)
             print(f"  shortlist: {len(short_)} stocks get the full evidence check")
             keep = set(tickers) | set(BENCHMARKS) | set(PROXY_TICKERS) | set(monitor_tickers()) | set(short_)
