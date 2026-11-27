@@ -1,0 +1,189 @@
+# Trade Ideas
+
+A cross-asset idea generator built on a macro-liquidity framework: liquidity first, look 6–18 months ahead, act only when price confirms, concentrate on the strongest ideas, and cut quickly when wrong. It ranks long and short ideas across **equity indices and sectors, US and Hong Kong stocks, bonds, FX, and commodities and Bitcoin**. It doesn't trade. Its output is a research list.
+
+## Run it
+
+```bash
+pip install yfinance pandas numpy
+python trade_ideas.py                    # live data → trade_ideas_output/trade_ideas_<date>.html
+python trade_ideas.py --no-fundamentals  # skip per-stock fundamentals (about 1 min instead of 5–10)
+python trade_ideas.py --demo             # synthetic data, no internet needed
+python trade_ideas.py --site             # also writes index.html (used by GitHub Pages)
+```
+
+Open the HTML report in your browser. Each run also saves a CSV of every instrument, plus `latest_ideas.csv`, which the next run uses for the "what changed" section.
+
+Data sources. All are free; three use optional keys you set as environment variables:
+
+| Source | What it adds | Key |
+|---|---|---|
+| Yahoo Finance (`yfinance`) | Prices, analyst EPS revisions, fallback fundamentals and headlines | none |
+| FRED | Fed, yields, CPI, net liquidity, credit spreads, ECB and Bank of Japan balance sheets, global rates | `FRED_API_KEY` (recommended) |
+| Finnhub | Analyst rating trends, earnings dates, company headlines (US stocks) | `FINNHUB_API_KEY` |
+| SEC EDGAR | Official revenue and operating margin from filings, trailing 12 months, plus insider open-market purchases from Form 4 filings (US filers) | none; set `SEC_CONTACT_EMAIL` to your email, which SEC asks for |
+| CFTC | Speculator positioning for futures, FX, Treasuries, Bitcoin and index futures; flags crowded trades | none |
+
+```bash
+export FRED_API_KEY=...
+export FINNHUB_API_KEY=...
+export SEC_CONTACT_EMAIL=you@example.com
+```
+
+If any source fails, the script skips it and carries on. Hong Kong stocks use Yahoo data only.
+
+## How it thinks
+
+**Conviction comes from the thesis. Price only sets the timing.**
+
+1. **Liquidity regime.** Six inputs: Fed direction, yield curve, real Fed funds rate, US net liquidity, high-yield credit spreads, and global liquidity (ECB + Bank of Japan balance sheets). The score is the average vote, from −1 to +1. ON at +0.4 or higher (for example 5 of 6 inputs easy), OFF at −0.4 or lower, otherwise NEUTRAL. The regime sets how many best ideas to hold (6, 4 or 3).
+2. **Evidence.** Every instrument collects forward-looking facts, and each one votes long or short. You see the actual numbers.
+   - Stocks: change in analyst EPS forecasts over 90 days, analyst rating trend (Finnhub), revenue growth and operating margin trend from SEC filings (Yahoo as fallback), forward vs trailing EPS, plus the regime.
+   - Insider buying (US stocks, SEC Form 4): counts as +1 only for meaningful open-market purchases (code P) in the last 90 days: 2 or more insiders, the CEO or CFO buying $100k+, any purchase of $500k+, or an insider adding 10%+ to their holding. Sales, option exercises and stock awards are ignored, because insiders sell for many reasons unrelated to the outlook. Parsed filings are cached in `form4_cache.json`, so only the first run is slow.
+   - Futures, FX, Treasuries, Bitcoin, S&P and Nasdaq: CFTC positioning. Speculators' net position in the top 15% of 3 years counts against more of the same (crowded); the bottom 15% counts in favour (room to cover).
+   - Bonds: Fed, inflation and credit direction. FX: interest-rate gaps plus risk-on/safe-haven behaviour. Gold: real yields and the dollar.
+3. **Conviction** = (supporting − ½ × opposing) ÷ max(total weight, 4). It uses no price data. The six liquidity inputs share one combined weight of 3, because they describe one backdrop; every other fact weighs 1. Full marks need 4 agreeing independent facts. An idea qualifies at 40+ with at least 2 independent supporting facts. In practice:
+   - When liquidity is mixed, only ideas with their own evidence (stocks, bonds, FX) qualify; index bets need a clear regime.
+   - When conviction ties, the idea with more room relative to its risk ranks first.
+4. **Timing state** shows whether the trade is starting now or has already happened:
+
+| State | Meaning | What to do |
+|---|---|---|
+| FRESH | Price confirmed (crossed the 50-day average in the thesis direction) within 15 trading days | The move is young |
+| CONFIRMED | Confirmed 16–60 trading days ago | Still valid |
+| MATURE | Confirmed more than 60 trading days ago | Much of the move has happened |
+| STRETCHED | More than 3 ATR past the 50-day average | Wait for a pullback |
+| EARLY | Thesis in place, price not yet | Act only on the trigger level shown |
+| CONTRADICTED | Price is against the thesis | The market disagrees |
+
+5. **Best ideas** are FRESH or CONFIRMED only, ranked by conviction, with at most 2 per asset class. **Next up** shows the strongest EARLY ideas, each with a trigger level.
+6. **Each idea card** shows a 1-year chart, every fact for and against, the entry, a stop (beyond the 50-day average + 1 ATR), a size that risks 1% of capital, the room left to the 52-week extreme in multiples of risk, and what would prove it wrong.
+7. **What changed** compares with the previous run: NEW, TRIGGERED (EARLY → confirmed), UPGRADED, DOWNGRADED, and a "get out" list for active ideas whose thesis flipped, whose price stopped confirming, or whose stop was hit.
+8. **Unexplained moves** lists big trends with no thesis in the model. These aren't ideas. They're prompts to go and find out why.
+
+9. **Already priced in.** The 2-year yield minus the Fed funds rate shows what the market already expects the Fed to do. For bond ideas it counts as evidence: if more than 0.75pp of cuts are already priced in, that votes against buying bonds, because most of the rally has happened.
+10. **Upcoming events.** The next Fed decisions and CPI releases (official dates from federalreserve.gov and bls.gov) appear at the top. Any idea gets an "event risk" flag when one is within 10 days. **Update the `EVENTS` list in the script once a year.**
+11. **Separate bets.** Best ideas whose daily returns moved together over the last 6 months (correlation 0.6 or higher, direction-adjusted) are grouped. For example, short Nasdaq plus long Bitcoin can be one liquidity bet. Size each group as one position.
+12. **Scorecard.** Each idea is logged in `idea_log.csv` when it first qualifies (and again only after 30 days), then scored after 1 week, 1 month and 3 months: hit rate, average return in the idea's direction, and how often the stop was hit, by timing state and conviction band. This shows whether high conviction and FRESH timing actually work. It needs a few months of daily runs before the numbers mean much.
+
+**Without FRED** (for example on a network that blocks it), the regime has only 3 inputs and some evidence is missing, so conviction scores come out lower. That's deliberate. A free FRED API key restores the full evidence.
+
+## Reading the report
+
+- **Today at a glance** (top) shows the regime, best ideas, next up (with trigger levels), anything to get out of, event risk and the scorecard headline. Tap an idea to jump to its card.
+- **A market strip** under the regime shows S&P 500, Hang Seng, US 10-year, 2s10s, dollar index, gold, WTI and Bitcoin with today's change.
+- **Markets (section 1)** is a card board: global indices, US index futures, Treasury yields, curve and credit spreads, FX, commodity futures and crypto. Each card shows the last close, the day's change, a 3-month line, and the 1-month and year-to-date change. Yields and spreads move in basis points. Each group folds. The same numbers are saved to `markets.csv`.
+- **The menu bar** stays at the top while you scroll.
+- **Best-idea cards** show the chart, evidence, timing and plan. Next-up cards keep the evidence folded.
+- **All ideas, unexplained moves, alerts and method** are folded: tap to open. On a phone, tables turn into stacked rows.
+
+## Ways to run it
+
+### 1. Your Mac (manual)
+See "Run it" above. Good for testing and changing the code.
+
+### 2. GitHub Actions: automatic every weekday, report on your phone (recommended)
+The engine runs on GitHub's free cloud computers at 06:30 Macau/HK time, Tuesday–Saturday (after each US close), saves the results, and publishes the report as a web page. GitHub's servers are in the US, so FRED is usually reachable from there, unlike your network.
+
+One-time setup (about 10 minutes, all in the browser):
+1. **Create a repository** on github.com (New → name it e.g. `trade-ideas`).
+   - **Public**: the report gets a free web link (GitHub Pages), but anyone can see it.
+   - **Private**: free Pages for private repos needs GitHub Pro. Without it, you open `docs/latest_report.html` from the repo yourself.
+2. **Upload the files**: Add file → Upload files → drag in `trade_ideas.py`, `README.md` and `.gitignore`. On a Mac, press Cmd+Shift+. to show hidden files. Then commit.
+3. **Add the workflow**: Actions tab → "set up a workflow yourself" → name the file `trade_ideas.yml` → paste in the contents of `.github/workflows/trade_ideas.yml` → commit.
+4. **Keys.** Settings → Secrets and variables → Actions → New repository secret. Add `FRED_API_KEY`, `FINNHUB_API_KEY` and `SEC_CONTACT_EMAIL` (your email).
+5. **First run**: Actions → Trade Ideas → Run workflow. It takes about 5–10 minutes; afterwards a `docs/` folder appears.
+6. **Publish (public repo)**: Settings → Pages → Source "Deploy from a branch" → branch `main`, folder `/docs` → Save. After a minute your report is at `https://YOUR_USERNAME.github.io/trade-ideas/`. Bookmark it on your phone.
+
+Notes:
+- Each run saves `latest_ideas.csv`, so the "what changed" section keeps working from day to day. Only the last 20 dated reports are kept.
+- If a run fails with "Only N instruments downloaded", Yahoo blocked the cloud server that day. Press Run workflow again later.
+- If saving fails with a permission error: Settings → Actions → General → Workflow permissions → "Read and write permissions".
+- GitHub sometimes starts scheduled runs 10–30 minutes late. That's normal.
+
+### 3. Google Colab: in a browser, no install
+Open colab.research.google.com → File → Upload notebook → `trade_ideas_colab.ipynb`, then run the cells top to bottom. Good for an occasional run from any computer.
+
+## Stock universe
+
+By default the stock screen covers every liquid NYSE and Nasdaq listing, including ADRs of foreign companies, not just the large caps in the built-in list. Each run works through a funnel:
+
+1. **Listings:** every NYSE/Nasdaq ticker the SEC knows (~5,000; warrants, units and preferreds removed).
+2. **Liquid:** price ≥ $5 and ≥ $20m traded a day on average over 50 days.
+3. **Trending:** price is FRESH, CONFIRMED or EARLY in either direction.
+4. **SEC filings:** revenue and margin trends read for the survivors.
+5. **Shortlist (200):** the names with the best early evidence get the slow checks: EPS revisions, Form 4 insider buying and analyst trends.
+
+Scanned stocks only appear when they have a thesis, and they're tagged **scan** in the report. Best ideas allow up to 3 stocks (2 for other asset classes). The funnel numbers are printed at the top of "All ideas".
+
+- **Run time:** the broad scan takes about 20–40 minutes on GitHub (it runs at night, so that doesn't matter). For a quick local run use `python3 trade_ideas.py --universe core` (built-in list only, ~5 minutes).
+- **Tuning:** change `SCAN` near the top of the file (exchanges, minimum price, minimum dollar volume, shortlist size) and `CLASS_CAP` for the best-idea slots per asset class.
+- **Hong Kong:** only the built-in Hong Kong names are covered; there's no free full HKEX list with fundamentals.
+
+## Options plan
+
+Each Best idea and Next up card has an **Options plan**. The structure depends on how expensive options are: implied volatility (the at-the-money option about 90 days out) compared with realised volatility (the average of 20- and 60-day):
+
+| Implied vs realised | Structure | Why |
+| --- | --- | --- |
+| Under 0.9× (cheap) | Long call or put, about 0.60 delta, ~90 days | Own the convexity; in-the-money keeps time decay low |
+| 0.9–1.25× (fair) | Debit spread: buy ~0.60 delta, sell at the target | The sold option pays for part of the bought one |
+| Over 1.25× (rich) | Credit spread, ~45 days, short strike at your stop | Sell expensive premium; you keep it if the thesis level holds |
+
+- **What the card shows:** the legs (strike, expiry, mid price, implied vol, open interest), max loss and gain, the breakeven with the market-implied chance of finishing past it, and how many contracts keep the max loss within 1% of `ACCOUNT_SIZE` (default $100,000). To change it on GitHub, set a repository variable called `ACCOUNT_SIZE` (Settings → Secrets and variables → Actions → Variables).
+- **Exit rule:** close if the idea's stop is hit, which is the same level as the underlying idea. Credit spreads: take profit at 50% of max gain. Review with 21 days left.
+- **Futures, FX and indices** use a liquid US ETF instead: GLD for gold, SLV, USO, BNO, UNG, CPER, IBIT for Bitcoin, UUP, FXE, FXB, FXA, FXY/FXF/FXC (these move opposite to USD/JPY, USD/CHF and USD/CAD, so the card flips calls and puts), EWH for the Hang Seng. Hong Kong single stocks get no plan: there's no free option data.
+- **Warnings** appear for thin strikes (low open interest or a wide bid-ask spread: use a limit order at mid), earnings before expiry (implied vol usually drops right after), and FOMC or CPI before expiry.
+- **Prices are from the run time,** after the US close. Re-price before trading. For Next up ideas, the plan is what to use if the trigger fires.
+- `options_plan.csv` has the same data. Skip the whole step with `--no-options`.
+
+## Check a past trade
+
+Shows what the engine would have said on the day you entered, using only information available then, and what happened afterwards.
+
+```bash
+python3 trade_ideas.py --check HPE --date 2026-10-01 --side long
+```
+
+From your phone on GitHub: Actions → Trade Ideas → Run workflow → type `HPE 2026-10-01 long` in the box → Run. The result is at `docs/check_latest.html` (or `https://YOUR_USERNAME.github.io/trade-ideas/check_latest.html` with Pages).
+
+The report shows:
+- **Then:** the thesis, conviction, timing state and the stop it would have set. It uses only SEC filings already published, insider filings and analyst ratings up to that day, and the regime from data up to that day. Yahoo EPS revisions are left out because no history exists for them.
+- **Since:** your return, the best and worst points, and whether the stop was hit.
+- **Now:** today's thesis and timing, with a hold or exit read.
+
+Any ticker works, even ones not in the daily list. One trade is a sanity check, not proof; the scorecard is the real test.
+
+## TradingView
+Every run writes two files:
+- `tradingview_watchlist.txt`: in TradingView, open the watchlist menu → **Import list**. It creates sections for Best ideas, Next up and Other active ideas.
+- `tradingview_alerts.csv` (also shown as section 9 of the report): the price levels to set as alerts.
+  - **TRIGGER**: an EARLY idea becomes active.
+  - **PULLBACK**: better entry for a STRETCHED idea.
+  - **STOP**: the idea is wrong.
+
+  TradingView can't import alerts in bulk, so set these by hand on the important ones.
+
+Symbols are converted from Yahoo format (for example `0700.HK` → `HKEX:700`, `GC=F` → `COMEX:GC1!`). Check them the first time; if one doesn't resolve, search it in TradingView and fix `TV_MAP` at the top of the TradingView section of the script.
+
+## Customise
+
+- **Universe**: edit the `UNIVERSE` list at the top of the file. Each row is (ticker, name, asset class, macro driver, benchmark). You could add more Hong Kong names, A-share ETFs, or anything Yahoo carries.
+- **Markets board**: edit the `MONITOR` list near the top of the file. One line per card: (group, label, source, id, unit). Source is `"y"` for a Yahoo ticker, `"f"` for a FRED series, or `"calc"` for a spread or ratio of two of them. Delete a line to remove a card, copy one to add a card. `MONITOR_STRIP` picks the cards in the strip at the top.
+- **Risk**: `RISK_PER_IDEA` (default 1%) and `TOP_N` (number of best ideas per regime).
+- **Thresholds**: in `macro_regime()`, `macro_view()` and `fundamental_score()`.
+
+## Troubleshooting (Mac)
+
+- **`python: command not found`**: use `python3`.
+- **One-time certificate setup** for Python from python.org: run `/Applications/Python\ 3.14/Install\ Certificates.command` (match your version number). Without it, secure (HTTPS) downloads can fail.
+- **`Too many open files` / `unable to open database file` / `Could not resolve host`**: all three come from hitting macOS's open-file limit. The script now raises the limit itself and downloads in small batches. If it still happens, run `ulimit -n 4096` in the same Terminal window first.
+- **FRED timeouts**: the script switches to Yahoo-based estimates after 3 failures. A free FRED API key (`export FRED_API_KEY=...`) often gets through.
+- **Fewer than half the instruments downloaded**: the script stops on purpose rather than write a misleading report. Check your connection and run it again.
+
+## Limits
+
+- Yahoo data is unofficial and sometimes has gaps. Check prices before acting.
+- The FX rate-gap signal uses OECD monthly 3-month rates, which can arrive 1–2 months late. If they're older than 5 months, the script reports them as stale and leaves them out.
+- The rules are a framework, not a proven system. They haven't been backtested as a stock-selection system. The earlier macro backtest only supports the liquidity and trend parts.
+- This is a research tool, not investment advice.
