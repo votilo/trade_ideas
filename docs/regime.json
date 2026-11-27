@@ -1,0 +1,50 @@
+{
+ "score": 0.0,
+ "label": "NEUTRAL",
+ "d_ff": 0.2599999999999998,
+ "infl": 4.080556369412025,
+ "d_infl": 0.13352946070774863,
+ "d_hy": 1.02,
+ "d_real10": 0.4700000000000002,
+ "d_10y": 0.27000000000000046,
+ "priced": 0.75,
+ "proxy_notes": [],
+ "conditions": [
+  [
+   "fed",
+   "Fed not tightening (6m change in Fed funds)",
+   "+0.26pp",
+   -1
+  ],
+  [
+   "curve",
+   "Yield curve positive (10y minus Fed funds)",
+   "+1.03pp",
+   1
+  ],
+  [
+   "real",
+   "Real Fed funds below 2%",
+   "-0.20%",
+   1
+  ],
+  [
+   "netliq",
+   "Net liquidity rising (Fed assets \u2212 TGA \u2212 RRP, 13 weeks)",
+   "+36,995bn",
+   1
+  ],
+  [
+   "global",
+   "Global liquidity rising (ECB + Bank of Japan balance sheets, 3 months)",
+   "-1.3%",
+   -1
+  ],
+  [
+   "credit",
+   "Credit spreads tightening (HY spread, 3 months)",
+   "+1.02pp",
+   -1
+  ]
+ ]
+}

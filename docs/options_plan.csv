@@ -1,0 +1,9 @@
+ticker,underlying,structure,expiry,legs,net_premium,max_loss_per_contract,max_gain_per_contract,breakeven,contracts_for_1pct,iv,rv,vol,wait_for_trigger,note
+NKE,NKE,Bear put spread,2027-03-19,Buy 52.5 put / Sell 30 put,18.53,1853.0,397.0,33.97,0.0,0.4241251444822351,0.45291818333569644,fair,True,
+CVX,CVX,Bull call spread,2027-02-19,Buy 210 call / Sell 230 call,8.4,840.0,1160.0,218.4,1.0,0.2912675446757221,0.27456709971667376,fair,True,
+PLTR,PLTR,Bull call spread,2027-02-19,Buy 160 call / Sell 220 call,18.72,1872.0,4128.0,178.72,0.0,0.6109083530782975,0.6375498549699699,fair,True,
+USDCHF=X,,,,,,,,,,,,,,Couldn't build a credit spread from the listed strikes.
+TXN,TXN,Long call,2027-02-19,Buy 265 call,27.55,2755.0,unlimited,292.55,0.0,0.5340405510389422,0.7002203951176207,cheap,True,
+DUOL,DUOL,Long call,2027-02-19,Buy 150 call,19.65,1965.0,unlimited,169.65,0.0,0.532201220005753,0.868840339954989,cheap,False,
+ENSG,,,,,,,,,,,,,,Couldn't build a credit spread from the listed strikes.
+EAT,EAT,Bull call spread,2027-01-15,Buy 200 call / Sell 250 call,14.68,1468.0,3532.0,214.68,0.0,0.5033652917200875,0.5157429129567379,fair,False,
