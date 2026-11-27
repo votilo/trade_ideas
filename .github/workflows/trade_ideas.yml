@@ -1,0 +1,58 @@
+name: Trade Ideas
+
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"   # 22:30 UTC Mon-Fri = 06:30 Macau/HK time, after the US close
+  workflow_dispatch:           # adds a "Run workflow" button for on-demand runs
+    inputs:
+      check:
+        description: "Optional: check a past trade, e.g.  HPE 2026-10-01 long  (leave empty for the normal run)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write              # lets the job save the report back into the repo
+
+concurrency: trade-ideas
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        run: pip install yfinance pandas numpy
+
+      - name: Run the engine
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          ACCOUNT_SIZE: ${{ vars.ACCOUNT_SIZE || '100000' }}
+          CHECK: ${{ github.event.inputs.check }}
+        run: |
+          if [ -n "$CHECK" ]; then
+            set -- $CHECK
+            python trade_ideas.py --out docs --check "$1" --date "$2" --side "${3:-long}"
+          else
+            python trade_ideas.py --out docs --site
+          fi
+
+      - name: Keep only the last 20 dated reports
+        run: |
+          ls -t docs/trade_ideas_*.html 2>/dev/null | tail -n +21 | xargs -r rm -f
+          ls -t docs/ideas_*.csv 2>/dev/null | tail -n +21 | xargs -r rm -f
+
+      - name: Save results to the repo
+        run: |
+          git config user.name "trade-ideas-bot"
+          git config user.email "trade-ideas-bot@users.noreply.github.com"
+          git add -A docs
+          git commit -m "Ideas $(date -u +%F)" || echo "Nothing new to commit"
+          git push
