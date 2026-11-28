@@ -38,25 +38,27 @@ If any source fails, the script skips it and carries on. Hong Kong stocks use Ya
 
 1. **Liquidity regime.** Six inputs: Fed direction, yield curve, real Fed funds rate, US net liquidity, high-yield credit spreads, and global liquidity (ECB + Bank of Japan balance sheets). The score is the average vote, from −1 to +1. ON at +0.4 or higher (for example 5 of 6 inputs easy), OFF at −0.4 or lower, otherwise NEUTRAL. The regime sets how many best ideas to hold (6, 4 or 3).
 2. **Evidence.** Every instrument collects forward-looking facts, and each one votes long or short. You see the actual numbers.
-   - Stocks: change in analyst EPS forecasts over 90 days, analyst rating trend (Finnhub), revenue growth and operating margin trend from SEC filings (Yahoo as fallback), forward vs trailing EPS, plus the regime.
+   - Stocks: change in analyst EPS forecasts over 90 days, analyst rating trend (Finnhub), revenue growth and operating margin trend from SEC filings (Yahoo as fallback), forward vs trailing EPS, relative strength vs the index over 3 months (S&P 500, or the Hang Seng for Hong Kong stocks: +1 if ahead by more than 5 points, −1 if behind by more than 5), plus the regime.
    - Insider buying (US stocks, SEC Form 4): counts as +1 only for meaningful open-market purchases (code P) in the last 90 days: 2 or more insiders, the CEO or CFO buying $100k+, any purchase of $500k+, or an insider adding 10%+ to their holding. Sales, option exercises and stock awards are ignored, because insiders sell for many reasons unrelated to the outlook. Parsed filings are cached in `form4_cache.json`, so only the first run is slow.
    - Futures, FX, Treasuries, Bitcoin, S&P and Nasdaq: CFTC positioning. Speculators' net position in the top 15% of 3 years counts against more of the same (crowded); the bottom 15% counts in favour (room to cover).
    - Bonds: Fed, inflation and credit direction. FX: interest-rate gaps plus risk-on/safe-haven behaviour. Gold: real yields and the dollar.
-3. **Conviction** = (supporting − ½ × opposing) ÷ max(total weight, 4). It uses no price data. The six liquidity inputs share one combined weight of 3, because they describe one backdrop; every other fact weighs 1. Full marks need 4 agreeing independent facts. An idea qualifies at 40+ with at least 2 independent supporting facts. In practice:
+3. **Conviction** = (supporting − ½ × opposing) ÷ max(total weight, 4). It uses no price data. The six liquidity inputs share one combined weight of 3, because they describe one backdrop; every other fact weighs 1. Full marks need 4 agreeing independent facts (5 for single stocks, which have more possible facts). An idea qualifies at 40+ with at least 2 independent supporting facts. In practice:
    - When liquidity is mixed, only ideas with their own evidence (stocks, bonds, FX) qualify; index bets need a clear regime.
    - When conviction ties, the idea with more room relative to its risk ranks first.
 4. **Timing state** shows whether the trade is starting now or has already happened:
 
 | State | Meaning | What to do |
 |---|---|---|
-| FRESH | Price confirmed (crossed the 50-day average in the thesis direction) within 15 trading days | The move is young |
+| FRESH | Price confirmed within 15 trading days: a close at least 0.25 ATR beyond the 50-day average in the thesis direction, with the 200-day on the same side | The move is young |
 | CONFIRMED | Confirmed 16–60 trading days ago | Still valid |
 | MATURE | Confirmed more than 60 trading days ago | Much of the move has happened |
 | STRETCHED | More than 3 ATR past the 50-day average | Wait for a pullback |
 | EARLY | Thesis in place, price not yet | Act only on the trigger level shown |
 | CONTRADICTED | Price is against the thesis | The market disagrees |
 
-5. **Best ideas** are FRESH or CONFIRMED only, ranked by conviction, with at most 2 per asset class. **Next up** shows the strongest EARLY ideas, each with a trigger level.
+   - **The 50-day cross has a buffer:** a close just a hair over the average doesn't count, and once confirmed, only a close 0.25 ATR back on the other side undoes it. Chop around the line doesn't flip the state or restart the clock. Change it with `CROSS_BUFFER`.
+
+5. **Best ideas** are FRESH or CONFIRMED only, ranked by conviction, with at most 3 stocks and 2 per other asset class. **Next up** shows the strongest EARLY ideas, each with a trigger level.
 6. **Each idea card** shows a 1-year chart, every fact for and against, the entry, a stop (beyond the 50-day average + 1 ATR), a size that risks 1% of capital, the room left to the 52-week extreme in multiples of risk, and what would prove it wrong.
 7. **What changed** compares with the previous run: NEW, TRIGGERED (EARLY → confirmed), UPGRADED, DOWNGRADED, and a "get out" list for active ideas whose thesis flipped, whose price stopped confirming, or whose stop was hit.
 8. **Unexplained moves** lists big trends with no thesis in the model. These aren't ideas. They're prompts to go and find out why.
@@ -155,6 +157,14 @@ Notes:
 
 ### 3. Google Colab: in a browser, no install
 Open colab.research.google.com → File → Upload notebook → `trade_ideas_colab.ipynb`, then run the cells top to bottom. Good for an occasional run from any computer.
+
+## Pre-market and after hours
+
+- **After hours on the morning report:** each idea card shows its latest after-hours trade (the run is at 5:30pm New York, after most earnings releases), with a flag if it's through the trigger, beyond the stop, or gapping more than 1 ATR.
+- **Pre-market check:** a quick second run about 50 minutes before the US open (8:40am New York, so after 8:30am data releases like CPI and payrolls). It writes `premarket.html` (linked as "Pre-market" in the report menu): index futures, the morning's ideas against pre-market prices, and a fresh Markets board. Run it by hand with `python3 trade_ideas.py --premarket --force`, or on GitHub by typing `premarket` in the Run workflow box.
+- **Not covered:** the overnight session (8pm–4am New York, e.g. Futu's overnight trading) isn't in free data. Index futures trade nearly 24 hours, so the futures cards show overnight sentiment.
+- **Volume filter:** an extended-hours move on less than 5% of the stock's normal daily volume is greyed out as "thin trading, likely noise", with no flag. On earnings days the flag shows anyway, because those gaps happen on real volume. Change the threshold with `EXT_MIN_VOL`.
+- A trigger crossed pre-market is not a signal on its own: the rule still needs a daily close.
 
 ## Stock universe
 

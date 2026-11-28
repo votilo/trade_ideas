@@ -156,11 +156,11 @@ MONITOR = [
     ("Spreads", "Inv-grade spread", "f", "ig_spread", "yld"),
     ("FX", "Dollar index", "y", "DX-Y.NYB", "px"),
     ("FX", "USD/HKD", "y", "HKD=X", "px"),
-    ("FX", "HKD/CNH", "calc", ("/", "CNH=X", "HKD=X"), "px"),
+    ("FX", "HKD/CNY", "calc", ("/", "CNY=X", "HKD=X"), "px"),
     ("FX", "EUR/USD", "y", "EURUSD=X", "px"),
     ("FX", "USD/JPY", "y", "USDJPY=X", "px"),
     ("FX", "GBP/USD", "y", "GBPUSD=X", "px"),
-    ("FX", "USD/CNH", "y", "CNH=X", "px"),
+    ("FX", "USD/CNY", "y", "CNY=X", "px"),
     ("FX", "AUD/USD", "y", "AUDUSD=X", "px"),
     ("Commodity futures", "Gold", "y", "GC=F", "px"),
     ("Commodity futures", "Silver", "y", "SI=F", "px"),
@@ -177,6 +177,7 @@ MONITOR = [
 MONITOR_STRIP = ["S&P 500", "Hang Seng", "US 10-year", "2s10s curve", "Dollar index", "Gold", "WTI crude", "Bitcoin"]  # glance strip
 
 FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "")
+CROSS_BUFFER = 0.25                # a 50-day cross counts on a close >= 0.25 ATR beyond the average
 RISK_PER_IDEA = 0.01      # suggested risk per idea: 1% of capital lost if the stop is hit
 TOP_N = {"ON": 6, "NEUTRAL": 4, "OFF": 3}   # how many "best ideas" to concentrate in, by regime
 ACCOUNT_SIZE = float(os.environ.get("ACCOUNT_SIZE", 100_000))
@@ -513,21 +514,48 @@ SEC_UA = os.environ.get("SEC_CONTACT_EMAIL", "trade-ideas personal-research@exam
 REV_CONCEPTS = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
                 "RevenueFromContractWithCustomerIncludingAssessedTax"]
 
+def _qkey(end: dt.date) -> tuple:
+    """Calendar quarter a fiscal period belongs to (shifted 20 days so 52/53-week year-ends land correctly)."""
+    e = end - dt.timedelta(days=20)
+    return (e.year, (e.month - 1) // 3 + 1)
+
+def _qprev(k: tuple, n: int = 1) -> tuple:
+    y, q = k
+    for _ in range(n):
+        y, q = (y, q - 1) if q > 1 else (y - 1, 4)
+    return (y, q)
+
 def quarterly_series(concept: dict, asof: str | None = None) -> dict:
-    """{(year, q): value} from XBRL 'frame' tags (CY2025Q3 = one quarter). Q4 is rebuilt as FY minus Q1-Q3."""
+    """{(year, q): value} built from each fact's start/end dates (~3-month periods), keeping the latest filing
+    made on or before `asof`. Q4 is rebuilt as the fiscal year minus the three quarters before it.
+    (SEC's 'frame' tags can't be used point-in-time: they sit only on the most recent filing of each period.)"""
     entries = concept.get("units", {}).get("USD", [])
     q, fy = {}, {}
     for e in entries:
-        if asof and e.get("filed", "") > asof:          # point-in-time: ignore filings made after `asof`
+        filed = e.get("filed", "")
+        if asof and filed > asof:                       # point-in-time: ignore filings made after `asof`
             continue
-        fr = e.get("frame", "")
-        if len(fr) == 8 and fr.startswith("CY") and fr[6] == "Q":
-            q[(int(fr[2:6]), int(fr[7]))] = float(e["val"])
-        elif len(fr) == 6 and fr.startswith("CY"):
-            fy[int(fr[2:6])] = float(e["val"])
-    for y, v in fy.items():
-        if (y, 4) not in q and all((y, k) in q for k in (1, 2, 3)):
-            q[(y, 4)] = v - sum(q[(y, k)] for k in (1, 2, 3))
+        try:
+            st, en = dt.date.fromisoformat(e["start"]), dt.date.fromisoformat(e["end"])
+            days, k = (en - st).days, _qkey(en)
+        except (KeyError, ValueError):                  # no dates: fall back to the frame tag (CY2025Q3 / CY2025)
+            fr = e.get("frame", "")
+            if len(fr) == 8 and fr.startswith("CY") and fr[6] == "Q":
+                days, k = 91, (int(fr[2:6]), int(fr[7]))
+            elif len(fr) == 6 and fr.startswith("CY"):
+                days, k = 365, (int(fr[2:6]), 4)
+            else:
+                continue
+        bucket = q if 80 <= days <= 100 else fy if 350 <= days <= 380 else None
+        if bucket is None:
+            continue
+        if k not in bucket or filed >= bucket[k][0]:
+            bucket[k] = (filed, float(e["val"]))
+    q = {k: v for k, (f, v) in q.items()}
+    for k, (f, v) in fy.items():
+        prev = [_qprev(k, i) for i in (1, 2, 3)]
+        if k not in q and all(p_ in q for p_ in prev):
+            q[k] = v - sum(q[p_] for p_ in prev)
     return q
 
 def ttm_pair(q: dict):
@@ -917,6 +945,10 @@ def macro_evidence(driver: str, R: dict, macro: dict, prices: dict, fund: dict |
         E = regime_evidence(R, -1)                       # tight liquidity favours defensives
     elif driver == "stock":
         E = ([reg_line] if reg_line["vote"] else []) + fundamental_evidence(fund or {}) + insider_evidence((fund or {}).get("insider"))
+        rs = relative_strength(ticker, prices)
+        if rs is not None:
+            bname = "Hang Seng" if ticker.endswith(".HK") else "S&P 500"
+            E.append(ev(f"Relative strength vs the {bname}, 3 months", f"{rs:+.1%}", 1 if rs > 0.05 else (-1 if rs < -0.05 else 0)))
     elif driver in ("duration", "short_rates"):
         if R["d_ff"] is not None:
             E.append(ev("Fed funds rate, 6-month change", f"{R['d_ff']:+.2f}pp", -sgn(R["d_ff"], 0.05)))
@@ -966,9 +998,22 @@ def macro_evidence(driver: str, R: dict, macro: dict, prices: dict, fund: dict |
     E = E + cot_evidence(macro.get("_cot", {}).get(ticker))   # positioning applies to every futures market
     return [e for e in E if e["vote"] != 0]
 
+RS_DAYS = 63                       # relative strength window (trading days)
+
+def relative_strength(t: str, prices: dict) -> float | None:
+    """Stock's return minus its index's return over RS_DAYS (S&P 500 via SPY; Hang Seng for HK stocks)."""
+    b = "^HSI" if t.endswith(".HK") else "SPY"
+    if t not in prices or b not in prices:
+        return None
+    a_, b_ = prices[t]["Close"].dropna(), prices[b]["Close"].dropna()
+    a_, b_ = a_.align(b_, join="inner")
+    if len(a_) <= RS_DAYS:
+        return None
+    return float(a_.iloc[-1] / a_.iloc[-RS_DAYS - 1] - b_.iloc[-1] / b_.iloc[-RS_DAYS - 1])
+
 def score_thesis(E: list[dict], driver: str):
     """Direction and conviction from evidence only (weighted: the liquidity inputs share one weight of 3).
-    Full conviction needs 4 agreeing independent facts. Returns (dir, conviction, n_for, n_against, w_for)."""
+    Full conviction needs 4 agreeing independent facts (5 for single stocks). Returns (dir, conviction, n_for, n_against, w_for)."""
     if not E:
         return 0, 0.0, 0, 0, 0.0
     W = sum(e.get("w", 1.0) for e in E)
@@ -980,7 +1025,8 @@ def score_thesis(E: list[dict], driver: str):
     n_against = sum(e["vote"] == -d for e in E)
     w_for = sum(e.get("w", 1.0) for e in E if e["vote"] == d)
     w_against = sum(e.get("w", 1.0) for e in E if e["vote"] == -d)
-    conv = 100 * max(0.0, w_for - 0.5 * w_against) / max(W, 4)
+    floor = 5 if driver == "stock" else 4                 # stocks have more possible facts: full conviction needs 5
+    conv = 100 * max(0.0, w_for - 0.5 * w_against) / max(W, floor)
     if driver == "equity_def":
         conv *= 0.6                                       # 'defensives hold up' is a relative, weaker claim
     return d, round(min(conv, 100), 0), n_for, n_against, round(w_for, 2)
@@ -999,12 +1045,20 @@ def timing(pf: dict, d: int) -> dict:
     c, ma50, ma200, atr = pf["c"], pf["ma50"], pf["ma200"], pf["atr"]
     p, m50 = float(c.iloc[-1]), float(ma50.iloc[-1])
     m200 = float(ma200.iloc[-1]) if not np.isnan(ma200.iloc[-1]) else m50
-    s50, s200 = sgn((p - m50) * d), sgn((p - m200) * d)
+    s200 = sgn((p - m200) * d)
     out = {"price": p, "ma50": m50, "ma200": m200, "atr": atr}
+    # 50-day confirmation with a buffer: a cross counts only on a close at least CROSS_BUFFER x ATR beyond the average,
+    # and it is only undone by a close that far back on the other side (so chop around the line doesn't reset the clock)
+    b = CROSS_BUFFER * atr if atr else 0.0
     rel = ((c - ma50) * d).dropna()
-    cross = rel[(rel > 0) & (rel.shift() <= 0)]                     # last time price crossed the 50-day in direction d
+    below = rel[rel < -b]
+    after = rel[rel.index > below.index[-1]] if len(below) else rel
+    beyond = after[after > b]
+    confirmed = len(beyond) > 0 and float(rel.iloc[-1]) > -b
+    s50 = 1 if confirmed else (-1 if float(rel.iloc[-1]) < 0 else 0)
+    cross = beyond.iloc[:1]
     if s50 > 0 and s200 > 0:
-        t_date = cross.index[-1] if len(cross) else rel.index[0]
+        t_date = cross.index[0] if len(cross) else rel.index[0]
         n_days = int((rel.index > t_date).sum())
         move = d * (p / float(c.loc[t_date]) - 1)
         ext = d * (p - m50) / atr if atr else 0
@@ -1034,15 +1088,15 @@ def timing(pf: dict, d: int) -> dict:
         else:
             entry = p
         stop = min(m50 - atr, entry - 1.5 * atr) if d > 0 else max(m50 + atr, entry + 1.5 * atr)
-    elif s50 < 0 and s200 < 0:
+    elif float(rel.iloc[-1]) < 0 and s200 < 0:
         out.update(state="CONTRADICTED", timing="Price is moving against the thesis (on the wrong side of both the 50- and 200-day averages). The market disagrees.")
         entry, stop = p, p - d * 2 * atr
     else:
-        level = m50 if s50 <= 0 else m200
+        level = (m50 + d * b) if s50 <= 0 else m200       # 50-day trigger includes the buffer
         dist = level / p - 1
         out.update(state="EARLY", trigger_level=level,
                    timing=(f"Thesis is in place, price is not yet. Trigger: daily close {'above' if d > 0 else 'below'} "
-                           f"{fmt_price(level)} ({'50' if s50 <= 0 else '200'}-day average, {dist:+.1%} from here)."))
+                           f"{fmt_price(level)} ({'50-day average plus a ' + str(CROSS_BUFFER) + ' ATR buffer' if s50 <= 0 else '200-day average'}, {dist:+.1%} from here)."))
         entry, stop = level, level - d * 2 * atr
     risk = abs(entry - stop) / entry if entry else None
     ext_target = pf["hi52"] if d > 0 else pf["lo52"]
@@ -1065,7 +1119,7 @@ def build_ideas(prices, macro, funds, R, extra: list | None = None):
         pf = price_frame(d_)
         E = macro_evidence(driver, R, macro, prices, funds.get(t), t)
         d, conv, n_for, n_against, w_for = score_thesis(E, driver)
-        base = {"ticker": t, "name": name, "asset_class": cls, "price": float(pf["c"].iloc[-1]), "scan": t not in core,
+        base = {"ticker": t, "name": name, "asset_class": cls, "price": float(pf["c"].iloc[-1]), "atr": pf["atr"], "scan": t not in core,
                 "r3": pf["r3"], "r12": pf["r12"]}
         if d == 0 and t not in core:
             continue                                     # scanned stocks only show up when they have a thesis
@@ -1517,6 +1571,156 @@ def options_csv(plans: dict, path: str):
                      "breakeven": round(p["be"], 2), "contracts_for_1pct": p["contracts"], "iv": p["iv"], "rv": p["rv"], "vol": p["vol"],
                      "wait_for_trigger": p["wait"]})
     pd.DataFrame(rows).to_csv(path, index=False)
+
+
+# ============================================================================ extended hours (pre-market / after hours)
+from zoneinfo import ZoneInfo
+NY_TZ = ZoneInfo("America/New_York")
+EXT_MIN_VOL = 0.05     # extended-hours volume below 5% of a normal day = thin, treat the move as likely noise
+
+def ext_eligible(t: str) -> bool:
+    """US-listed stocks and ETFs only: Yahoo has no extended-hours data for futures, FX, indices or HK."""
+    return not (t.endswith(".HK") or "=" in t or t.startswith("^") or t.endswith("-USD"))
+
+def session_of(ts) -> str:
+    m = ts.hour * 60 + ts.minute
+    return "pre-market" if 240 <= m < 570 else "regular" if 570 <= m < 960 else "after hours" if 960 <= m < 1200 else "closed"
+
+def load_extended(tickers: list[str], prices: dict, out_dir: str) -> dict:
+    """{ticker: {px, chg, ts, session}}: latest pre-market / after-hours trade vs the last regular close.
+    Yahoo covers 4:00am-8:00pm New York time; the overnight session (8pm-4am) isn't in free data."""
+    yf = _setup_yfinance(out_dir)
+    tickers = [t for t in dict.fromkeys(tickers) if ext_eligible(t)]
+    out = {}
+    for i in range(0, len(tickers), 20):
+        batch = tickers[i:i + 20]
+        try:
+            raw = yf.download(batch, period="5d", interval="5m", prepost=True, group_by="ticker",
+                              auto_adjust=False, progress=False, threads=4, timeout=20)
+        except Exception:
+            continue
+        for t in batch:
+            try:
+                f_ = (raw[t] if isinstance(raw.columns, pd.MultiIndex) else raw).dropna(subset=["Close"])
+                if f_.empty: continue
+                idx = f_.index.tz_convert(NY_TZ) if f_.index.tz is not None else f_.index.tz_localize("UTC").tz_convert(NY_TZ)
+                f_.index = idx
+                d = f_["Close"]; vol = f_["Volume"].fillna(0) if "Volume" in f_ else pd.Series(0.0, index=idx)
+                sess_ = pd.Series([session_of(x) for x in idx], index=idx)
+                last_ts = idx[-1]; sess = sess_.iloc[-1]
+                reg = d[sess_ == "regular"]
+                if reg.empty or sess == "regular":
+                    continue                                  # nothing extra to show during the session
+                close = float(reg.iloc[-1])
+                ext_bars = idx > reg.index[-1]                # everything traded since the last regular-session bar
+                ext_vol = float(vol[ext_bars].sum())
+                reg_days = max(len(set(reg.index.date)), 1)
+                day_vol = float(vol[sess_ == "regular"].sum()) / reg_days
+                vr = ext_vol / day_vol if (day_vol > 0 and ext_vol > 0) else None   # None = volume not reported
+                out[t] = {"px": float(d.iloc[-1]), "close": close, "chg": float(d.iloc[-1]) / close - 1,
+                          "ts": last_ts, "session": sess, "vol_ratio": vr,
+                          "thin": vr is not None and vr < EXT_MIN_VOL}
+            except Exception:
+                pass
+        time.sleep(0.3)
+    return out
+
+def ext_flag(r, x: dict, earnings_day: bool = False) -> tuple[str, str]:
+    """(level, text) for an idea given its extended-hours price. level: 'ok' | 'go' | 'warn' | 'bad' | 'thin'."""
+    if x.get("thin") and not earnings_day:
+        return "thin", f"Thin trading ({x['vol_ratio']:.1%} of a normal day's volume): likely noise, ignore until the open."
+    d = 1 if r["direction"] == "LONG" else -1
+    px = x["px"]; atr = r.get("atr")
+    if atr is None or pd.isna(atr):
+        atr = abs(r["entry"] - r["stop"]) / 1.5 if pd.notna(r.get("stop")) else None
+    if pd.notna(r.get("stop")) and (px - r["stop"]) * d < 0:
+        return "bad", f"Beyond the stop ({fmt_price(r['stop'])}) {x['session']}: the thesis level is at risk if it closes there."
+    if r["state"] == "EARLY" and pd.notna(r.get("entry")) and (px - r["entry"]) * d > 0:
+        return "go", f"Through the trigger ({fmt_price(r['entry'])}) {x['session']}: the rule still needs a daily close to confirm."
+    if atr and pd.notna(r.get("entry")) and r["state"] in ("FRESH", "CONFIRMED") and (px - r["price"]) * d > atr:
+        return "warn", f"Gapping more than 1 ATR in your direction: don't chase, wait for a pullback toward {fmt_price(r['entry'])}."
+    if atr and (px - r["price"]) * d < -atr:
+        return "warn", "Gapping more than 1 ATR against the idea: watch the stop at the open."
+    return "ok", "No change to the plan."
+
+def ext_vol_text(x: dict) -> str:
+    vr = x.get("vol_ratio")
+    return "volume not reported" if vr is None else f"{vr:.0%} of a normal day's volume" if vr >= 0.01 else "under 1% of a normal day's volume"
+
+def ext_html(x: dict | None, r=None, earnings_day: bool = False) -> str:
+    if not x: return ""
+    cls = "up" if x["chg"] > 0 else "dn" if x["chg"] < 0 else "mut"
+    if x.get("thin") and not earnings_day: cls = "mut"
+    txt = (f"<span class='mut'>{x['session'].capitalize()}:</span> {fmt_price(x['px'])} "
+           f"<span class='{cls}'>{x['chg']:+.1%}</span> <span class='mut'>at {x['ts']:%H:%M} New York · {ext_vol_text(x)}</span>")
+    if r is not None:
+        lvl, msg = ext_flag(r, x, earnings_day)
+        if lvl == "thin":
+            txt += f"<div class='mut' style='font-size:13px'>{esc(msg)}</div>"
+        elif lvl != "ok":
+            col = {"go": "#3ecf8e", "warn": "#f5c451", "bad": "#ff6b6b"}[lvl]
+            txt += f"<div style='color:{col};font-size:13px'>{esc(msg)}</div>"
+    return f"<div style='margin:4px 0'>{txt}</div>"
+
+def premarket_run(out: str, demo: bool = False, force: bool = False):
+    """Light run before the US open: last ideas vs pre-market prices, plus a fresh Markets board."""
+    now_et = dt.datetime.now(NY_TZ)
+    if not demo and not force and not (dt.time(7, 30) <= now_et.time() <= dt.time(9, 29)) :
+        print(f"Pre-market check skipped: it is {now_et:%H:%M} in New York (runs 7:30-9:29am).")
+        return
+    path = os.path.join(out, "latest_ideas.csv")
+    if not os.path.exists(path):
+        sys.exit("No ideas yet: run the full report first.")
+    df = pd.read_csv(path)
+    for c in ("best_idea", "next_up", "qualifies"):
+        df[c] = df[c].astype(str).str.lower().eq("true")
+    watch = df[df.best_idea | df.next_up | (df.qualifies & df.state.isin(["FRESH", "CONFIRMED", "EARLY"]))]
+    raise_open_file_limit()
+    if demo:
+        prices, macro, _ = make_demo(list(watch.ticker) + monitor_tickers())
+        rng = np.random.default_rng(5)
+        ext = {t: {"px": float(r.price) * (1 + (c := rng.normal(0, 0.02))), "close": float(r.price), "chg": c,
+                   "ts": now_et.replace(hour=8, minute=41), "session": "pre-market",
+                   "vol_ratio": (vr := float(rng.choice([0.004, 0.02, 0.08, 0.15]))), "thin": vr < EXT_MIN_VOL} for t, r in watch.set_index("ticker").iterrows() if ext_eligible(t)}
+    else:
+        print("Downloading markets ...")
+        start = (dt.date.today() - dt.timedelta(days=900)).isoformat()
+        macro = load_macro_live(start)
+        prices = load_prices_live(monitor_tickers(), out)
+        print(f"Pre-market prices for {len(watch)} ideas ...")
+        ext = load_extended(list(watch.ticker), prices, out)
+    mon = build_monitor(macro, prices)
+    rows, movers = [], []
+    for _, r in watch.iterrows():
+        x = ext.get(r.ticker)
+        if x is None: continue
+        lvl, msg = ext_flag(r, x)
+        rows.append((r, x, lvl, msg))
+    order = {"bad": 0, "go": 1, "warn": 2, "ok": 3, "thin": 4}
+    key = [x for x in rows if x[0].best_idea or x[0].next_up]
+    other = sorted([x for x in rows if not (x[0].best_idea or x[0].next_up) and x[2] not in ("ok", "thin")], key=lambda z: (order[z[2]], -abs(z[1]["chg"])))
+    def tbl(items):
+        if not items: return "<p class='mut'>Nothing to flag.</p>"
+        col = {"go": "#3ecf8e", "warn": "#f5c451", "bad": "#ff6b6b", "ok": "#9aa0aa", "thin": "#6b717c"}
+        return ("<table class='stack'><tr class='hd'><th>Idea</th><th>Close → now</th><th>What it means</th></tr>"
+                + "".join(f"<tr><td><span class='{'long' if r.direction == 'LONG' else 'short'}'>{r.direction}</span> <b>{esc(r['name'])}</b> "
+                          f"<span class='mut'>{esc(r.ticker)} · {r.state}</span></td>"
+                          f"<td class='n'>{fmt_price(x['close'])} → {fmt_price(x['px'])} <span class='{'mut' if l == 'thin' else 'up' if x['chg'] > 0 else 'dn'}'>{x['chg']:+.1%}</span>"
+                          f"<div class='mut' style='font-size:11px'>{ext_vol_text(x)}</div></td>"
+                          f"<td style='color:{col[l]}'>{esc(m)}</td></tr>" for r, x, l, m in items) + "</table>")
+    stamp = now_et.strftime("%a %d %b, %H:%M New York")
+    h = [f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+         f"<title>Before the open</title><style>{CSS}</style></head><body>"
+         f"<h1>Before the US open</h1><p class='mut'>{stamp} · prices from 4:00am New York; moves on under 5% of a normal day's volume are greyed out as likely noise; the overnight session isn't in free data · "
+         f"<a href='latest_report.html'>full report</a></p>",
+         f"<div class='card'>{monitor_strip(mon, ['Nasdaq 100 futures', 'S&P 500 futures', 'Dow futures', 'US 10-year', 'Dollar index', 'Gold', 'WTI crude', 'Bitcoin'])}</div>",
+         "<h2>Best ideas and next up</h2>", tbl(sorted(key, key=lambda z: order[z[2]])),
+         "<h2>Other qualifying ideas with something to flag</h2>", tbl(other[:20]),
+         monitor_section(mon, 0).replace("0 · Markets", "Markets"), "</body></html>"]
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "premarket.html"), "w") as f:
+        f.write("".join(h))
+    print(f"Pre-market check: {os.path.join(out, 'premarket.html')} ({len(rows)} ideas with pre-market trades)")
 
 # ============================================================================ markets monitor: compute
 def monitor_tickers() -> list[str]:
@@ -2322,9 +2526,9 @@ def _mon_spark(r, w=84, h=22):
     col = "#3ecf8e" if c.iloc[-1] >= c.iloc[0] else "#ff6b6b"
     return f"<svg viewBox='0 0 {w} {h}' width='{w}' height='{h}' aria-label='3-month trend'><polyline points='{pts}' fill='none' stroke='{col}' stroke-width='1.3'/></svg>"
 
-def monitor_strip(rows: list[dict]) -> str:
+def monitor_strip(rows: list[dict], labels: list | None = None) -> str:
     by = {r["label"]: r for r in rows if r["last"] is not None}
-    items = [f"<span><b>{esc(l)}</b> {_mon_last(by[l])} {_mon_chg(by[l], 'd1')}</span>" for l in MONITOR_STRIP if l in by]
+    items = [f"<span><b>{esc(l)}</b> {_mon_last(by[l])} {_mon_chg(by[l], 'd1')}</span>" for l in (labels or MONITOR_STRIP) if l in by]
     return f"<div class='strip'>{''.join(items)} <a href='#markets'>all markets</a></div>" if items else ""
 
 def monitor_section(rows: list[dict], num: int) -> str:
@@ -2389,7 +2593,7 @@ def options_html(p: dict | None, r, open_: bool) -> str:
             + f"<p class='mut' style='margin:6px 0'>{esc(p['why'])}</p>"
             + "".join(f"<div class='mut' style='color:#f5c451'>⚠ {esc(w)}</div>" for w in p["warn"]) + "</details>")
 
-def idea_card(r, sparks, event_note: str = "", news: list | None = None, earn: dt.date | None = None, open_ev: bool = True, opt: dict | None = None) -> str:
+def idea_card(r, sparks, event_note: str = "", news: list | None = None, earn: dt.date | None = None, open_ev: bool = True, opt: dict | None = None, ext: dict | None = None) -> str:
     d = 1 if r.direction == "LONG" else -1
     cl = "L" if d > 0 else "S"
     E = json.loads(r.evidence)
@@ -2414,7 +2618,7 @@ def idea_card(r, sparks, event_note: str = "", news: list | None = None, earn: d
             f"{spark_svg(sparks[r.ticker], d) if r.ticker in sparks else ''}"
             f"<details class='evd'{' open' if open_ev else ''}><summary>Evidence: {r.n_for} for / {r.n_against} against</summary><table class='ev'>{rows}</table></details>"
             f"<div class='plan'>{''.join(f'<b>{k}</b><span>{esc(v)}</span>' for k, v in plan)}</div>"
-            + options_html(opt, r, open_ev) + headlines_html(news) + "</div>")
+            + ext_html(ext, r, bool(earn) and abs((earn - dt.date.today()).days) <= 1) + options_html(opt, r, open_ev) + headlines_html(news) + "</div>")
 
 def headlines_html(news: list | None) -> str:
     """Headline, source and link only (no article text). Links only if they are http(s)."""
@@ -2446,6 +2650,7 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
     near = [f"{n} in {k} day{'s' if k != 1 else ''}" for d_, n, k in evs if k <= EVENT_WINDOW]
     event_note = "; ".join(near)
     NEWS, EARN, OPTS = extras.get("news", {}), extras.get("earnings", {}), extras.get("options", {})
+    EXT = extras.get("ext", {})
     best = df[df.best_idea].sort_values("conviction", ascending=False)
     nxt = df[df.next_up].sort_values("conviction", ascending=False)
     sc = extras.get("scorecard")
@@ -2456,7 +2661,7 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
          f"<title>Trade Ideas {asof}</title><style>{CSS}</style></head><body><div class='w'>"]
     h.append(f"<h1>Trade Ideas</h1><div class='mut'>As of {asof}{' · DEMO DATA (synthetic, not real markets)' if demo else ''}"
              " · Ideas for research, not trade signals. Not investment advice.</div>")
-    h.append("<nav class='nav'><a href='#glance'>Glance</a><a href='#markets'>Markets</a><a href='#regime'>Regime</a><a href='#changes'>Changes</a><a href='#themes'>Themes</a><a href='#crypto'>Crypto</a>"
+    h.append("<nav class='nav'><a href='#glance'>Glance</a><a href='premarket.html'>Pre-market</a><a href='#markets'>Markets</a><a href='#regime'>Regime</a><a href='#changes'>Changes</a><a href='#themes'>Themes</a><a href='#crypto'>Crypto</a>"
              "<a href='#best'>Best ideas</a><a href='#next'>Next up</a><a href='#all'>All ideas</a><a href='#moves'>Unexplained</a>"
              "<a href='#score'>Scorecard</a><a href='#alerts'>Alerts</a></nav>")
     # ---------- at a glance
@@ -2567,11 +2772,11 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
         together = [" + ".join(nm.get(t, t) for t in g_) for g_ in bets if len(g_) > 1]
         h.append(f"<div class='card' style='margin-bottom:12px'><b>{int(df.best_idea.sum())} best ideas = {len(bets)} separate bets.</b> "
                  f"<span class='mut'>These moved together over the last 6 months (correlation ≥ 0.6), so size each group as one position: {esc('; '.join(together))}.</span></div>")
-    h.append("<div class='grid'>" + ("".join(idea_card(r, sparks, event_note, NEWS.get(r.ticker), EARN.get(r.ticker), True, OPTS.get(r.ticker)) for _, r in best.iterrows())
+    h.append("<div class='grid'>" + ("".join(idea_card(r, sparks, event_note, NEWS.get(r.ticker), EARN.get(r.ticker), True, OPTS.get(r.ticker), EXT.get(r.ticker)) for _, r in best.iterrows())
              if not best.empty else "<div class='card'>No idea has a strong thesis with price confirming. That is a valid answer: stay small and wait for the next-up list to trigger.</div>") + "</div>")
     # ---------- 4 next up
     h.append("<h2 id='next'>7 · Next up: strong thesis, waiting for price</h2><p class='mut'>The view is formed; now wait for the market to agree. Act only if the trigger hits.</p>")
-    h.append("<div class='grid'>" + ("".join(idea_card(r, sparks, event_note, NEWS.get(r.ticker), EARN.get(r.ticker), False, OPTS.get(r.ticker)) for _, r in nxt.iterrows())
+    h.append("<div class='grid'>" + ("".join(idea_card(r, sparks, event_note, NEWS.get(r.ticker), EARN.get(r.ticker), False, OPTS.get(r.ticker), EXT.get(r.ticker)) for _, r in nxt.iterrows())
              if not nxt.empty else "<div class='card mut'>None right now.</div>") + "</div>")
     # ---------- 5 all ideas (collapsed per asset class)
     h.append("<h2 id='all'>8 · All ideas with a thesis</h2><p class='mut'>Tap an asset class to open it. Ideas that don't qualify yet "
@@ -2741,7 +2946,7 @@ def check_trade(ticker: str, date: str, side_txt: str, out: str, demo_data=None)
         fund_then = {k: v for k, v in fund_now.items() if k.startswith(("sec_", "rec_", "insider"))}   # no Yahoo data 'then'
     else:
         macro = load_macro_live((D - dt.timedelta(days=900)).isoformat())
-        prices = load_prices_live(sorted({t, "SPY", "DX-Y.NYB", *PROXY_TICKERS}), out)
+        prices = load_prices_live(sorted({t, "SPY", "^HSI", "DX-Y.NYB", *PROXY_TICKERS}), out)
         if t not in prices:
             sys.exit(f"No price data for {t}.")
         # THEN: only information available on D (Yahoo EPS revisions are left out: no history available)
@@ -2848,11 +3053,16 @@ def main():
     ap.add_argument("--no-crypto", action="store_true", help="skip the crypto section")
     ap.add_argument("--universe", choices=["broad", "core"], default=os.environ.get("UNIVERSE", "broad"),
                     help="broad = scan every liquid NYSE/Nasdaq stock and ADR (slower); core = the built-in list only")
+    ap.add_argument("--premarket", action="store_true", help="quick check of the last ideas against pre-market prices")
+    ap.add_argument("--force", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--site", action="store_true", help="also write index.html (for GitHub Pages)")
     ap.add_argument("--check", help="check a past trade: ticker, e.g. HPE")
     ap.add_argument("--date", help="date you entered the trade, YYYY-MM-DD (with --check)")
     ap.add_argument("--side", default="long", help="long or short (with --check)")
     a = ap.parse_args()
+    if a.premarket:
+        premarket_run(a.out, a.demo, a.force)
+        return
     if a.check:
         if not a.date:
             sys.exit("--check needs --date YYYY-MM-DD")
@@ -2946,6 +3156,12 @@ def main():
         fh_list = [t for t in short if is_us_stock(t) and "=" not in t and not t.startswith("^")]
         news = load_news(fh_list, FINNHUB_KEY) if FINNHUB_KEY else {}
         news.update({t: v for t, v in yahoo_news([t for t in short if not news.get(t)]).items() if v})
+    ext = {}
+    if not a.demo:
+        ext_list = list(df[df.best_idea | df.next_up | (df.qualifies & df.state.isin(["FRESH", "CONFIRMED", "EARLY"]))].ticker)
+        if ext_list:
+            print(f"After-hours prices for {len(ext_list)} ideas ...")
+            ext = load_extended(ext_list, prices, a.out)
     prev_path = os.path.join(a.out, "latest_ideas.csv")
     df, exits, had_prev = changes_vs_previous(df, prev_path)
     asof = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -2998,7 +3214,8 @@ def main():
             crypto["coins"].to_csv(os.path.join(a.out, "crypto_coins.csv"))
             crypto["sectors"].drop(columns="spark", errors="ignore").to_csv(os.path.join(a.out, "crypto_sectors.csv"), index=False)
     extras = {"events": upcoming_events(), "bets": bets, "scorecard": scorecard, "news": news, "earnings": earnings,
-              "monitor": monitor, "options": opts, "scan": scan_stats, "themes": themes, "themes_prev": had_prev_th, "crypto": crypto}
+              "monitor": monitor, "options": opts, "scan": scan_stats, "ext": ext,
+              "themes": themes, "themes_prev": had_prev_th, "crypto": crypto}
     page = render(df, R, exits, asof, a.demo, sparks, had_prev, extras)
     for path in (report, os.path.join(a.out, "latest_report.html")) + ((os.path.join(a.out, "index.html"),) if a.site else ()):
         with open(path, "w", encoding="utf-8") as fh:
