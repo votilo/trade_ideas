@@ -4,10 +4,10 @@
  "d_ff": 0.2599999999999998,
  "infl": 4.080556369412025,
  "d_infl": 0.13352946070774863,
- "d_hy": 1.02,
- "d_real10": 0.4700000000000002,
- "d_10y": 0.27000000000000046,
- "priced": 0.75,
+ "d_hy": 1.1400000000000001,
+ "d_real10": 0.3900000000000001,
+ "d_10y": 0.1899999999999995,
+ "priced": 0.7300000000000004,
  "proxy_notes": [],
  "conditions": [
   [
@@ -19,7 +19,7 @@
   [
    "curve",
    "Yield curve positive (10y minus Fed funds)",
-   "+1.03pp",
+   "+0.97pp",
    1
   ],
   [
@@ -31,7 +31,7 @@
   [
    "netliq",
    "Net liquidity rising (Fed assets \u2212 TGA \u2212 RRP, 13 weeks)",
-   "+33bn",
+   "+50bn",
    1
   ],
   [
@@ -43,7 +43,7 @@
   [
    "credit",
    "Credit spreads tightening (HY spread, 3 months)",
-   "+1.02pp",
+   "+1.14pp",
    -1
   ]
  ]
