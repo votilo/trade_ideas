@@ -20,7 +20,7 @@ concurrency: trade-ideas
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +39,11 @@ jobs:
           ACCOUNT_SIZE: ${{ vars.ACCOUNT_SIZE || '100000' }}
           CHECK: ${{ github.event.inputs.check }}
           SCHED: ${{ github.event.schedule }}
+        shell: bash
         run: |
+          set -o pipefail
+          mkdir -p docs
+          {
           if [ "$SCHED" = "40 12 * * 1-5" ] || [ "$SCHED" = "40 13 * * 1-5" ]; then
             python trade_ideas.py --out docs --premarket
           elif [ "$CHECK" = "premarket" ]; then
@@ -50,14 +54,18 @@ jobs:
           else
             python trade_ideas.py --out docs --site
           fi
+          } 2>&1 | tee docs/last_run.log
 
       - name: Keep only the last 20 dated reports
+        if: always()
         run: |
           ls -t docs/trade_ideas_*.html 2>/dev/null | tail -n +21 | xargs -r rm -f
           ls -t docs/ideas_*.csv 2>/dev/null | tail -n +21 | xargs -r rm -f
 
-      - name: Save results to the repo
+      - name: Save results to the repo (also when the run fails, so the log is kept)
+        if: always()
         run: |
+          echo "Finished: $(date -u '+%F %T') UTC · job status: ${{ job.status }}" >> docs/last_run.log
           git config user.name "trade-ideas-bot"
           git config user.email "trade-ideas-bot@users.noreply.github.com"
           git add -A docs
