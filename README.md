@@ -68,9 +68,61 @@ If any source fails, the script skips it and carries on. Hong Kong stocks use Ya
 
 **Without FRED** (for example on a network that blocks it), the regime has only 3 inputs and some evidence is missing, so conviction scores come out lower. That's deliberate. A free FRED API key restores the full evidence.
 
+## Themes: spotting a sector trend early
+
+Section 4 of the report tracks 23 themes. Each one is a basket of stocks that share one driver, such as memory chips, AI power, gold miners, defence or crypto stocks. Every run builds an equal-weight index for each basket and checks four gates:
+
+| Gate | Test |
+|---|---|
+| 1 · Driver | Analysts are raising next-year EPS across the basket: median revision +3% or more over 90 days, with 60%+ of members revised up (Yahoo EPS trend) |
+| 2 · Price | The basket is above a rising 50-day average and has beaten the S&P 500 over 3 months. Its relative-strength line is above its own 50-day, and 60%+ of members are above their 50-day (breadth) |
+| 3 · Behaviour | On the S&P 500's down days over the last 3 months, the basket falls less on average. Bad news doesn't break it |
+| 4 · Exit flags | Stretched (more than 3× the members' typical daily range above the 50-day, or 40%+ above the 200-day). Breadth fading near the high. The leader closes below its 50-day. Relative strength drops 3%+ in 20 days. Analysts cutting estimates while price holds up |
+
+Stages:
+- **EMERGING**: passed gate 2 within the last 30 trading days. This is the one to watch.
+- **STRONG**: gate 2 has held for over 30 trading days, with few flags.
+- **STRETCHED**: the trend is intact but far above its 50-day. Wait for a pullback before adding.
+- **LATE**: the trend is intact but has 2 or more exit flags.
+- **WATCH**: building, but not yet confirmed.
+- **NEUTRAL**: no clear trend.
+- **WEAK**: below the 200-day, or badly lagging the S&P 500.
+
+Each theme names its **leader** (the best 3-month performer among its most-traded members) and its most-traded stock. The glance box at the top lists themes that just entered gate 2 and any that turned late-stage. "Since last run" shows themes that entered or dropped out of gate 2. Results are saved to `themes.csv`, and `latest_themes.csv` is used for the next run's comparison.
+
+Gate 2 is the core test. Gate 1 needs Yahoo EPS data (skipped with `--no-fundamentals`, shown as –). The full run adds about 2–4 minutes for the theme stocks' EPS revisions.
+
+## Crypto section
+
+Section 5 of the report covers crypto. Data comes from Hyperliquid's public API: daily prices, funding and open interest for every perp. No key is needed, and it works from GitHub's US servers, which Binance and Bybit block. If Hyperliquid fails, the section uses Yahoo prices without funding or open interest. BTC dominance comes from CoinGecko when it's reachable.
+
+- **Regime** (BTC):
+  - **UPTREND**: above a rising daily MA120.
+  - **DOWNTREND**: below a falling MA120.
+  - **RANGE**: 20-day range under 12% and MA20 within 2% of MA50. The averages are converging, so wait for the break.
+  - **MIXED**: anything else.
+
+  It also shows BTC versus its MA200 and weekly MA30, ETH/BTC over 30 days, BTC dominance, the share of liquid alts above their 50-day and MA120, and open-interest-weighted funding. Each regime comes with a one-line playbook. An FOMC or CPI release within 3 days adds a no-heavy-leverage warning.
+- **Sectors**: Layer 1s, memes, AI, DeFi, privacy, exchange and perp DEX, storage, Layer 2s, payments, plus majors as the benchmark. Each is an equal-weight basket, compared with BTC over 7 and 30 days.
+  - **LEADING**: beating BTC over 30 days, with 60%+ of members above their 50-day.
+  - **IMPROVING**: beating BTC this week.
+  - **LAGGING** and **WEAK** for the rest.
+
+  Each sector names its leader.
+- **Leader board**: every perp with $20m+ open interest, ranked on strength versus BTC over 30 days (plus 7 and 90 days), breakouts and the MA120. Tags:
+  - **BREAKOUT**: new 30-day high on 1.5× volume.
+  - **CROWDED LONGS**: funding over 40% a year.
+  - **SQUEEZE FUEL**: negative funding while price is up 10%+ in a week.
+  - **THIN**: under $10m open interest.
+
+  The open-interest read compares price and open interest day on day: new longs, short covering, new shorts or long liquidation. **Max leverage** keeps an isolated-margin liquidation beyond 3 ATR, capped at 5x for BTC/ETH and 3x for alts.
+- **Warnings**: crowded longs, leaders being liquidated, and thin coins moving 25%+ in a week (don't short these).
+
+Open-interest changes need history. Each run saves a snapshot to `crypto_oi.csv` (last 120 days), so 1-day changes appear from the second daily run and 7-day changes after a week. Per-coin and per-sector results are saved to `crypto_coins.csv` and `crypto_sectors.csv`. Use `--no-crypto` to skip the section.
+
 ## Reading the report
 
-- **Today at a glance** (top) shows the regime, best ideas, next up (with trigger levels), anything to get out of, event risk and the scorecard headline. Tap an idea to jump to its card.
+- **Today at a glance** (top) shows the regime, best ideas, next up (with trigger levels), themes that just entered gate 2, the crypto regime and leaders, anything to get out of, event risk and the scorecard headline. Tap an idea to jump to its card.
 - **A market strip** under the regime shows S&P 500, Hang Seng, US 10-year, 2s10s, dollar index, gold, WTI and Bitcoin with today's change.
 - **Markets (section 1)** is a card board: global indices, US index futures, Treasury yields, curve and credit spreads, FX, commodity futures and crypto. Each card shows the last close, the day's change, a 3-month line, and the 1-month and year-to-date change. Yields and spreads move in basis points. Each group folds. The same numbers are saved to `markets.csv`.
 - **The menu bar** stays at the top while you scroll.
@@ -169,6 +221,8 @@ Symbols are converted from Yahoo format (for example `0700.HK` → `HKEX:700`, `
 ## Customise
 
 - **Universe**: edit the `UNIVERSE` list at the top of the file. Each row is (ticker, name, asset class, macro driver, benchmark). You could add more Hong Kong names, A-share ETFs, or anything Yahoo carries.
+- **Themes**: edit the `THEMES` list (search for it in the file). One line per theme: (key, name, ETF or None, members, driver note). Use Yahoo tickers; Korean (`.KS`) and Hong Kong (`.HK`) stocks work. A theme needs at least 2 members with 210+ days of prices.
+- **Crypto sectors**: edit `CRYPTO_SECTORS` (Hyperliquid perp names; 1,000-unit coins start with k, e.g. `kPEPE`). Names Hyperliquid doesn't list are skipped. `CRYPTO_MIN_OI`, `CRYPTO_THIN_OI` and `CRYPTO_LEV_CAP` set the liquidity floors and leverage caps.
 - **Markets board**: edit the `MONITOR` list near the top of the file. One line per card: (group, label, source, id, unit). Source is `"y"` for a Yahoo ticker, `"f"` for a FRED series, or `"calc"` for a spread or ratio of two of them. Delete a line to remove a card, copy one to add a card. `MONITOR_STRIP` picks the cards in the strip at the top.
 - **Risk**: `RISK_PER_IDEA` (default 1%) and `TOP_N` (number of best ideas per regime).
 - **Thresholds**: in `macro_regime()`, `macro_view()` and `fundamental_score()`.
