@@ -6,7 +6,7 @@ on:
   workflow_dispatch:           # adds a "Run workflow" button for on-demand runs
     inputs:
       check:
-        description: "Optional: check a past trade, e.g.  HPE 2026-10-01 long  (leave empty for the normal run)"
+        description: "Optional: check a past trade, e.g.  AAPL 20XX-XX-XX long  (leave empty for the normal run)"
         required: false
         default: ""
 
