@@ -1,0 +1,120 @@
+symbol,idea,state,conviction,alert,condition,level,meaning
+NN,SHORT Nextnav Inc.,CONFIRMED,90,TARGET 2R,price crosses down,4.5077,profit target: consider taking partial profits / trailing the stop
+NN,SHORT Nextnav Inc.,CONFIRMED,90,TARGET 3R,price crosses down,2.0266,profit target: consider taking partial profits / trailing the stop
+NN,SHORT Nextnav Inc.,CONFIRMED,90,STOP,close crosses up,11.9511,idea is wrong: exit / do not enter
+CALM,SHORT Cal-Maine Foods Inc,EARLY,75,TRIGGER,close crosses down,65.4228,price now confirms the thesis: idea becomes active
+CALM,SHORT Cal-Maine Foods Inc,EARLY,75,TARGET 2R,price crosses down,54.3028,profit target: consider taking partial profits / trailing the stop
+CALM,SHORT Cal-Maine Foods Inc,EARLY,75,TARGET 3R,price crosses down,48.7428,profit target: consider taking partial profits / trailing the stop
+CALM,SHORT Cal-Maine Foods Inc,EARLY,75,STOP,close crosses up,70.9828,idea is wrong: exit / do not enter
+STNE,SHORT Stoneco Ltd.,CONFIRMED,75,TARGET 2R,price crosses down,4.9808,profit target: consider taking partial profits / trailing the stop
+STNE,SHORT Stoneco Ltd.,CONFIRMED,75,TARGET 3R,price crosses down,3.4212,profit target: consider taking partial profits / trailing the stop
+STNE,SHORT Stoneco Ltd.,CONFIRMED,75,STOP,close crosses up,9.6596,idea is wrong: exit / do not enter
+TRLV,SHORT Trulieve Cannabis Corp.,FRESH,73,TARGET 2R,price crosses down,3.9313,profit target: consider taking partial profits / trailing the stop
+TRLV,SHORT Trulieve Cannabis Corp.,FRESH,73,TARGET 3R,price crosses down,1.417,profit target: consider taking partial profits / trailing the stop
+TRLV,SHORT Trulieve Cannabis Corp.,FRESH,73,STOP,close crosses up,11.4743,idea is wrong: exit / do not enter
+ETON,"LONG Eton Pharmaceuticals, Inc.",FRESH,70,STOP,close crosses down,51.9158,idea is wrong: exit / do not enter
+NKE,"SHORT Nike, Inc.",EARLY,68,TRIGGER,close crosses down,36.2477,price now confirms the thesis: idea becomes active
+NKE,"SHORT Nike, Inc.",EARLY,68,TARGET 2R,price crosses down,29.7317,profit target: consider taking partial profits / trailing the stop
+NKE,"SHORT Nike, Inc.",EARLY,68,TARGET 3R,price crosses down,26.4737,profit target: consider taking partial profits / trailing the stop
+NKE,"SHORT Nike, Inc.",EARLY,68,STOP,close crosses up,39.5058,idea is wrong: exit / do not enter
+RYTM,"LONG Rhythm Pharmaceuticals, Inc.",CONFIRMED,67,STOP,close crosses down,92.383,idea is wrong: exit / do not enter
+NVTS,SHORT Navitas Semiconductor Corp,CONFIRMED,66,STOP,close crosses up,10.55,idea is wrong: exit / do not enter
+TRIP,"SHORT Tripadvisor, Inc.",FRESH,66,STOP,close crosses up,8.9474,idea is wrong: exit / do not enter
+VTRS,LONG Viatris Inc,CONFIRMED,63,STOP,close crosses down,18.036,idea is wrong: exit / do not enter
+VOYG,"SHORT Voyager Technologies, Inc./Tx",CONFIRMED,63,STOP,close crosses up,29.311,idea is wrong: exit / do not enter
+LULU,SHORT Lululemon Athletica Inc.,EARLY,63,TRIGGER,close crosses down,101.0359,price now confirms the thesis: idea becomes active
+LULU,SHORT Lululemon Athletica Inc.,EARLY,63,TARGET 2R,price crosses down,82.744,profit target: consider taking partial profits / trailing the stop
+LULU,SHORT Lululemon Athletica Inc.,EARLY,63,TARGET 3R,price crosses down,73.598,profit target: consider taking partial profits / trailing the stop
+LULU,SHORT Lululemon Athletica Inc.,EARLY,63,STOP,close crosses up,110.1819,idea is wrong: exit / do not enter
+MHO,"SHORT M/I Homes, Inc.",EARLY,62,TRIGGER,close crosses down,128.3969,price now confirms the thesis: idea becomes active
+MHO,"SHORT M/I Homes, Inc.",EARLY,62,TARGET 2R,price crosses down,109.2049,profit target: consider taking partial profits / trailing the stop
+MHO,"SHORT M/I Homes, Inc.",EARLY,62,TARGET 3R,price crosses down,99.6089,profit target: consider taking partial profits / trailing the stop
+MHO,"SHORT M/I Homes, Inc.",EARLY,62,STOP,close crosses up,137.9929,idea is wrong: exit / do not enter
+AMRX,"LONG Amneal Pharmaceuticals, Inc.",CONFIRMED,62,STOP,close crosses down,19.6019,idea is wrong: exit / do not enter
+LLY,LONG Eli Lilly & Co,CONFIRMED,61,STOP,close crosses down,1241.8758,idea is wrong: exit / do not enter
+SONO,LONG Sonos Inc,FRESH,60,STOP,close crosses down,16.3116,idea is wrong: exit / do not enter
+WULF,SHORT Terawulf Inc.,CONFIRMED,59,STOP,close crosses up,14.4274,idea is wrong: exit / do not enter
+SEZL,LONG Sezzle Inc.,CONFIRMED,59,STOP,close crosses down,118.6366,idea is wrong: exit / do not enter
+HAS,"LONG Hasbro, Inc.",CONFIRMED,59,STOP,close crosses down,102.2958,idea is wrong: exit / do not enter
+ABBV,LONG Abbvie Inc.,CONFIRMED,58,STOP,close crosses down,273.3288,idea is wrong: exit / do not enter
+KTB,"LONG Kontoor Brands, Inc.",CONFIRMED,58,STOP,close crosses down,69.371,idea is wrong: exit / do not enter
+PAC,LONG Pacific Airport Group,CONFIRMED,58,STOP,close crosses down,205.0144,idea is wrong: exit / do not enter
+EL,LONG Estee Lauder Companies Inc,FRESH,58,STOP,close crosses down,98.3228,idea is wrong: exit / do not enter
+PURR,SHORT Hyperliquid Strategies Inc,CONFIRMED,57,STOP,close crosses up,11.1038,idea is wrong: exit / do not enter
+U,LONG Unity Software Inc.,FRESH,56,STOP,close crosses down,41.1724,idea is wrong: exit / do not enter
+ARWR,"SHORT Arrowhead Pharmaceuticals, Inc.",CONFIRMED,56,STOP,close crosses up,60.612,idea is wrong: exit / do not enter
+JAZZ,LONG Jazz Pharmaceuticals Plc,FRESH,55,STOP,close crosses down,219.7993,idea is wrong: exit / do not enter
+CRSP,SHORT Crispr Therapeutics Ag,CONFIRMED,55,STOP,close crosses up,52.5792,idea is wrong: exit / do not enter
+XMTR,"LONG Xometry, Inc.",CONFIRMED,54,STOP,close crosses down,94.689,idea is wrong: exit / do not enter
+BTSG,"LONG Brightspring Health Services, Inc.",CONFIRMED,54,STOP,close crosses down,59.8063,idea is wrong: exit / do not enter
+RCUS,"SHORT Arcus Biosciences, Inc.",CONFIRMED,54,STOP,close crosses up,21.9821,idea is wrong: exit / do not enter
+WMG,LONG Warner Music Group Corp.,CONFIRMED,54,STOP,close crosses down,29.019,idea is wrong: exit / do not enter
+OCUL,"SHORT Ocular Therapeutix, Inc",CONFIRMED,54,STOP,close crosses up,7.5914,idea is wrong: exit / do not enter
+REAL,"LONG Therealreal, Inc.",CONFIRMED,54,STOP,close crosses down,9.9987,idea is wrong: exit / do not enter
+NE,SHORT Noble Corp Plc,CONFIRMED,53,STOP,close crosses up,43.8758,idea is wrong: exit / do not enter
+RS,"LONG Reliance, Inc.",FRESH,53,STOP,close crosses down,396.4671,idea is wrong: exit / do not enter
+ARQT,"LONG Arcutis Biotherapeutics, Inc.",FRESH,52,STOP,close crosses down,26.4619,idea is wrong: exit / do not enter
+HYMC,SHORT Hycroft Mining Holding Corp,FRESH,52,STOP,close crosses up,19.2386,idea is wrong: exit / do not enter
+TLK,SHORT Perusahaan Perseroan Persero Pt Telekomunikasi Indonesia Tbk,CONFIRMED,52,STOP,close crosses up,12.3647,idea is wrong: exit / do not enter
+WFRD,SHORT Weatherford International Corp,FRESH,52,STOP,close crosses up,86.1962,idea is wrong: exit / do not enter
+QURE,SHORT Uniqure N.V.,CONFIRMED,52,STOP,close crosses up,27.1603,idea is wrong: exit / do not enter
+NUE,LONG Nucor Corp,FRESH,52,STOP,close crosses down,241.2587,idea is wrong: exit / do not enter
+TPC,LONG Tutor Perini Corp,FRESH,51,STOP,close crosses down,80.9008,idea is wrong: exit / do not enter
+ZETA,LONG Zeta Global Holdings Corp.,FRESH,51,STOP,close crosses down,29.8,idea is wrong: exit / do not enter
+YOU,"LONG Clear Secure, Inc.",CONFIRMED,51,STOP,close crosses down,43.6663,idea is wrong: exit / do not enter
+NBIX,LONG Neurocrine Biosciences Inc,CONFIRMED,51,STOP,close crosses down,143.2671,idea is wrong: exit / do not enter
+FA,LONG First Advantage Corp,CONFIRMED,51,STOP,close crosses down,19.4739,idea is wrong: exit / do not enter
+TKO,"LONG Tko Group Holdings, Inc.",FRESH,51,STOP,close crosses down,176.3671,idea is wrong: exit / do not enter
+PRM,LONG Perimeter Group Inc.,FRESH,51,STOP,close crosses down,26.9961,idea is wrong: exit / do not enter
+EMB,SHORT EM USD sovereign debt,FRESH,50,STOP,close crosses up,91.9291,idea is wrong: exit / do not enter
+MSCI,LONG Msci Inc.,CONFIRMED,50,STOP,close crosses down,580.3645,idea is wrong: exit / do not enter
+HYG,SHORT US high-yield credit,FRESH,50,STOP,close crosses up,77.1862,idea is wrong: exit / do not enter
+MGNI,"LONG Magnite, Inc.",FRESH,49,STOP,close crosses down,23.5766,idea is wrong: exit / do not enter
+LION,LONG Lionsgate Studios Corp.,CONFIRMED,49,STOP,close crosses down,11.7482,idea is wrong: exit / do not enter
+FROG,LONG Jfrog Ltd,FRESH,48,STOP,close crosses down,88.1192,idea is wrong: exit / do not enter
+RGR,LONG Sturm Ruger & Co Inc,CONFIRMED,48,STOP,close crosses down,44.2376,idea is wrong: exit / do not enter
+MSGK,LONG Msg Knickerbockers Corp.,FRESH,48,STOP,close crosses down,298.2259,idea is wrong: exit / do not enter
+PACS,"LONG Pacs Group, Inc.",FRESH,48,STOP,close crosses down,42.8756,idea is wrong: exit / do not enter
+SRAD,SHORT Sportradar Group Ag,FRESH,48,STOP,close crosses up,13.5721,idea is wrong: exit / do not enter
+XPEV,SHORT Xpeng Inc.,FRESH,48,STOP,close crosses up,10.0939,idea is wrong: exit / do not enter
+RCL,LONG Royal Caribbean Cruises Ltd,CONFIRMED,48,STOP,close crosses down,278.195,idea is wrong: exit / do not enter
+HEI,LONG Heico Corp,CONFIRMED,47,STOP,close crosses down,306.4437,idea is wrong: exit / do not enter
+IMNM,SHORT Immunome Inc.,CONFIRMED,46,STOP,close crosses up,20.9989,idea is wrong: exit / do not enter
+BTI,LONG British American Tobacco P.L.C.,FRESH,46,STOP,close crosses down,56.5819,idea is wrong: exit / do not enter
+AEP,LONG American Electric Power Co Inc,CONFIRMED,46,STOP,close crosses down,121.9711,idea is wrong: exit / do not enter
+VCTR,"LONG Victory Capital Holdings, Inc.",FRESH,46,STOP,close crosses down,107.5178,idea is wrong: exit / do not enter
+TGTX,"LONG Tg Therapeutics, Inc.",CONFIRMED,45,STOP,close crosses down,54.8661,idea is wrong: exit / do not enter
+KGC,SHORT Kinross Gold Corp,CONFIRMED,45,STOP,close crosses up,23.5825,idea is wrong: exit / do not enter
+ALGT,LONG Allegiant Travel Co,CONFIRMED,45,STOP,close crosses down,74.6855,idea is wrong: exit / do not enter
+NOG,"SHORT Northern Oil & Gas, Inc.",CONFIRMED,45,STOP,close crosses up,25.7334,idea is wrong: exit / do not enter
+BB,LONG Blackberry Ltd,FRESH,44,STOP,close crosses down,8.108,idea is wrong: exit / do not enter
+XLK,SHORT Tech sector,CONFIRMED,44,STOP,close crosses up,189.9368,idea is wrong: exit / do not enter
+LFST,"LONG Lifestance Health Group, Inc.",CONFIRMED,44,STOP,close crosses down,12.2453,idea is wrong: exit / do not enter
+EWH,SHORT Hong Kong,FRESH,44,STOP,close crosses up,22.903,idea is wrong: exit / do not enter
+EWT,SHORT Taiwan,CONFIRMED,44,STOP,close crosses up,109.3323,idea is wrong: exit / do not enter
+FXI,SHORT China large caps,CONFIRMED,44,STOP,close crosses up,33.9854,idea is wrong: exit / do not enter
+EWY,SHORT Korea,CONFIRMED,44,STOP,close crosses up,167.6535,idea is wrong: exit / do not enter
+XLC,SHORT Communication,CONFIRMED,44,STOP,close crosses up,111.404,idea is wrong: exit / do not enter
+XLI,SHORT Industrials,FRESH,44,STOP,close crosses up,171.5457,idea is wrong: exit / do not enter
+EWJ,SHORT Japan,CONFIRMED,44,STOP,close crosses up,95.9772,idea is wrong: exit / do not enter
+SPY,SHORT S&P 500,CONFIRMED,44,STOP,close crosses up,774.2227,idea is wrong: exit / do not enter
+QQQ,SHORT Nasdaq 100,CONFIRMED,44,STOP,close crosses up,728.8955,idea is wrong: exit / do not enter
+IWM,SHORT US small caps,FRESH,44,STOP,close crosses up,283.3285,idea is wrong: exit / do not enter
+EWG,SHORT Germany,FRESH,44,STOP,close crosses up,42.3914,idea is wrong: exit / do not enter
+RBLX,LONG Roblox Corp,FRESH,44,STOP,close crosses down,44.9535,idea is wrong: exit / do not enter
+TEL,LONG Te Connectivity Plc,FRESH,44,STOP,close crosses down,205.1256,idea is wrong: exit / do not enter
+ENSG,"LONG Ensign Group, Inc",FRESH,43,STOP,close crosses down,173.2973,idea is wrong: exit / do not enter
+EXTR,LONG Extreme Networks Inc,FRESH,43,STOP,close crosses down,21.8839,idea is wrong: exit / do not enter
+QTWO,"LONG Q2 Holdings, Inc.",CONFIRMED,43,STOP,close crosses down,62.1596,idea is wrong: exit / do not enter
+OUT,LONG Outfront Media Inc.,CONFIRMED,43,STOP,close crosses down,29.5805,idea is wrong: exit / do not enter
+RL,LONG Ralph Lauren Corp,FRESH,43,STOP,close crosses down,362.9781,idea is wrong: exit / do not enter
+OKTA,"LONG Okta, Inc.",FRESH,42,STOP,close crosses down,184.5396,idea is wrong: exit / do not enter
+BLKB,LONG Blackbaud Inc,CONFIRMED,42,STOP,close crosses down,47.6524,idea is wrong: exit / do not enter
+BLK,"LONG Blackrock, Inc.",FRESH,42,STOP,close crosses down,1090.5849,idea is wrong: exit / do not enter
+INGR,SHORT Ingredion Inc,CONFIRMED,42,STOP,close crosses up,97.4449,idea is wrong: exit / do not enter
+D,"LONG Dominion Energy, Inc",CONFIRMED,41,STOP,close crosses down,63.274,idea is wrong: exit / do not enter
+SPGI,LONG S&P Global Inc.,CONFIRMED,41,STOP,close crosses down,423.0704,idea is wrong: exit / do not enter
+PCTY,LONG Paylocity Holding Corp,CONFIRMED,40,STOP,close crosses down,157.45,idea is wrong: exit / do not enter
+CHYM,"LONG Chime Financial, Inc.",FRESH,40,STOP,close crosses down,28.2866,idea is wrong: exit / do not enter
+HLT,LONG Hilton Worldwide Holdings Inc.,CONFIRMED,40,STOP,close crosses down,337.3802,idea is wrong: exit / do not enter
+TRP,LONG Tc Energy Corp,CONFIRMED,40,STOP,close crosses down,60.2428,idea is wrong: exit / do not enter

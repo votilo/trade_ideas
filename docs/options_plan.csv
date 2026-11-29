@@ -1,9 +1,0 @@
-ticker,underlying,structure,expiry,legs,net_premium,max_loss_per_contract,max_gain_per_contract,breakeven,contracts_for_1pct,iv,rv,vol,wait_for_trigger
-CVX,CVX,Bull call spread,2027-02-19,Buy 210 call / Sell 240 call,10.8,1080.0,1920.0,220.81,0,0.28476346885790627,0.2739597017421648,fair,True
-PLTR,PLTR,Bull call spread,2027-02-19,Buy 170 call / Sell 230 call,17.7,1770.0,4230.0,187.7,0,0.602146322568276,0.6515630395151992,fair,True
-USDCHF=X,FXF,Bear put spread,2027-03-19,Buy 108 put / Sell 102 put,3.05,305.0,295.0,104.95,3,0.08830128279665087,0.07214127707328988,fair,False
-TXN,TXN,Long call,2027-02-19,Buy 275 call,31.55,3155.0,unlimited,306.55,0,0.4908169686766646,0.711408630058542,cheap,True
-TEL,TEL,Bull call spread,2027-02-19,Buy 210 call / Sell 250 call,15.8,1580.0,2420.0,225.8,0,0.4046082773037383,0.4364316488321873,fair,False
-TPR,TPR,Bull call spread,2027-02-19,Buy 125 call / Sell 165 call,9.7,970.0,3030.0,134.7,1,0.41997332456914493,0.4144131123602781,fair,True
-BB,BB,Bull call spread,2027-03-19,Buy 9 call / Sell 14 call,1.12,112.0,388.0,10.12,8,0.6744072880476427,0.7468795005240185,fair,False
-ENSG,ENSG,Bull put spread,2027-01-15,Sell 175 put / Buy 165 put,2.25,775.0,225.0,172.75,1,0.37219194336411365,0.2912534891223978,rich,False

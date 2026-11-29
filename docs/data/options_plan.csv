@@ -1,0 +1,8 @@
+ticker,underlying,structure,expiry,legs,net_premium,max_loss_per_contract,max_gain_per_contract,breakeven,contracts_for_1pct,iv,rv,vol,wait_for_trigger
+NKE,NKE,Bear put spread,2027-03-19,Buy 40 put / Sell 30 put,4.1,410.0,590.0,35.91,2,0.40581484284081787,0.44855999234251853,fair,True
+NN,NN,Bear put spread,2027-03-19,Buy 13 put / Sell 5 put,4.73,473.0,327.0,8.27,2,1.0929177159212897,1.0461174284659638,fair,False
+CALM,CALM,Long put,2027-02-19,Buy 75 put,8.55,855.0,unlimited,66.45,1,0.3988308952554984,0.45885681229605235,cheap,True
+TRLV,TRLV,Bear put spread,2027-01-15,Buy 10 put / Sell 5 put,1.73,172.0,328.0,8.28,5,0.9206104214871879,0.6642070062289891,rich,False
+MHO,MHO,Bear put spread,2027-01-15,Buy 140 put / Sell 110 put,4.3,430.0,2570.0,135.7,2,0.4041401119387144,0.4103830846024448,fair,True
+STNE,STNE,Long put,2027-01-15,Buy 8 put,0.35,35.0,unlimited,7.65,28,0.36231577558850847,0.6931331072670917,cheap,False
+LULU,LULU,Bear put spread,2027-03-19,Buy 120 put / Sell 85 put,15.5,1550.0,1950.0,104.5,0,0.5198901244962423,0.4936364760938894,fair,True
