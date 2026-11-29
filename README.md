@@ -36,15 +36,21 @@ If any source fails, the script skips it and carries on. Hong Kong stocks use Ya
 
 **Conviction comes from the thesis. Price only sets the timing.**
 
-1. **Liquidity regime.** Six inputs: Fed direction, yield curve, real Fed funds rate, US net liquidity, high-yield credit spreads, and global liquidity (ECB + Bank of Japan balance sheets). The score is the average vote, from −1 to +1. ON at +0.4 or higher (for example 5 of 6 inputs easy), OFF at −0.4 or lower, otherwise NEUTRAL. The regime sets how many best ideas to hold (6, 4 or 3).
+1. **Liquidity regime.** Two models; the engine uses whichever the weekly backtest supports:
+   - **v1 (6 yes/no votes):** Fed direction, yield curve, real Fed funds rate, US net liquidity, high-yield spreads, global liquidity (ECB + Bank of Japan). Score = average vote; ON at +0.4 or higher, OFF at −0.4 or lower.
+   - **v2 (10 graded inputs, all changes):** Fed direction, what the 2-year prices for the Fed, real 10-year yield trend, US net liquidity, ECB + BoJ balance sheets, high-yield spreads, Chicago Fed financial conditions (NFCI), funding stress (SOFR vs interest on reserves), the dollar, and M2 growth. Each scores −1 to +1 by how big the move is versus its own last 3 years. ON at +0.25 or higher, OFF at −0.25 or lower.
+   - **Backtest (weekly since 2006, refreshed once a week):** every week, both models are rebuilt from data published by then (CPI ~7 weeks late, M2 ~9, ECB/NFCI 1 week), and the next 1- and 3-month returns of the S&P 500, Nasdaq 100 and Bitcoin are averaged by regime. **v2 is used only if it ranks the next 3 months' returns clearly better than v1 and in the right direction**; if neither does, the report says so and the regime is context, not timing. Results and the reason are on the Markets tab; force a model with the repository variable `REGIME_MODEL` (v1 or v2).
+   - The regime card shows a 6-month history of the score and whether liquidity is improving or deteriorating. It sets how many best ideas to hold (6, 4 or 3).
 2. **Evidence.** Every instrument collects forward-looking facts, and each one votes long or short. You see the actual numbers.
    - Stocks: change in analyst EPS forecasts over 90 days, analyst rating trend (Finnhub), revenue growth and operating margin trend from SEC filings (Yahoo as fallback), forward vs trailing EPS, relative strength vs the index over 3 months (S&P 500, or the Hang Seng for Hong Kong stocks: +1 if ahead by more than 5 points, −1 if behind by more than 5), plus the regime.
    - Insider buying (US stocks, SEC Form 4): counts as +1 only for meaningful open-market purchases (code P) in the last 90 days: 2 or more insiders, the CEO or CFO buying $100k+, any purchase of $500k+, or an insider adding 10%+ to their holding. Sales, option exercises and stock awards are ignored, because insiders sell for many reasons unrelated to the outlook. Parsed filings are cached in `form4_cache.json`, so only the first run is slow.
    - Futures, FX, Treasuries, Bitcoin, S&P and Nasdaq: CFTC positioning. Speculators' net position in the top 15% of 3 years counts against more of the same (crowded); the bottom 15% counts in favour (room to cover).
    - Bonds: Fed, inflation and credit direction. FX: interest-rate gaps plus risk-on/safe-haven behaviour. Gold: real yields and the dollar.
-3. **Conviction** = (supporting − ½ × opposing) ÷ max(total weight, 4). It uses no price data. The six liquidity inputs share one combined weight of 3, because they describe one backdrop; every other fact weighs 1. Full marks need 4 agreeing independent facts (5 for single stocks, which have more possible facts). An idea qualifies at 40+ with at least 2 independent supporting facts. In practice:
+3. **Conviction** = (supporting − ½ × opposing) ÷ max(total weight, 4), where every fact counts by its **strength**. It uses no price data except relative strength. The six liquidity inputs share one combined weight of 3, because they describe one backdrop; every other fact weighs 1 (the sector fact ½). An idea qualifies at 40+ with at least 2 independent supporting facts. In practice:
+   - **Graded strength (0.3–1.0):** a fact that barely passes counts 0.3, one at the top of its class counts 1.0. For stocks, strength is measured against all stocks checked in the same run: next-year EPS up 54% scores near 1.0, up 5% much lower. Each evidence line shows a meter (weak / moderate / strong / very strong). Insider buying counts 1.0 when it's large (2+ insiders incl. CEO/CFO, or $1M+), otherwise 0.6. Other asset classes use full strength. 100 therefore needs 4 agreeing facts that are all very strong (5 for single stocks), and is rare.
+   - **Sector fact (stocks):** a half-weight fact for when the stock's sector ETF is Leading the S&P 500, against when it's Lagging (see Sector rotation).
    - When liquidity is mixed, only ideas with their own evidence (stocks, bonds, FX) qualify; index bets need a clear regime.
-   - When conviction ties, the idea with more room relative to its risk ranks first.
+   - When conviction ties, the idea with more room relative to its risk ranks first. A stock within 5% of its 52-week high uses a 3× stop-distance target instead of the old high, so breakouts to new highs aren't penalised.
 4. **Timing state** shows whether the trade is starting now or has already happened:
 
 | State | Meaning | What to do |
@@ -59,18 +65,36 @@ If any source fails, the script skips it and carries on. Hong Kong stocks use Ya
    - **The 50-day cross has a buffer:** a close just a hair over the average doesn't count, and once confirmed, only a close 0.25 ATR back on the other side undoes it. Chop around the line doesn't flip the state or restart the clock. Change it with `CROSS_BUFFER`.
 
 5. **Best ideas** are FRESH or CONFIRMED only, ranked by conviction, with at most 3 stocks and 2 per other asset class. **Next up** shows the strongest EARLY ideas, each with a trigger level.
-6. **Each idea card** shows a 1-year chart, every fact for and against, the entry, a stop (beyond the 50-day average + 1 ATR), a size that risks 1% of capital, the room left to the 52-week extreme in multiples of risk, and what would prove it wrong.
-7. **What changed** compares with the previous run: NEW, TRIGGERED (EARLY → confirmed), UPGRADED, DOWNGRADED, and a "get out" list for active ideas whose thesis flipped, whose price stopped confirming, or whose stop was hit.
+6. **Each idea card** shows a 1-year chart, every fact for and against (with strength), the entry, a stop (beyond the 50-day average + 1 ATR), a size that risks 1% of capital, the room left to the 52-week extreme in multiples of risk, **profit targets at 2R and 3R** (R = entry-to-stop distance; also in the TradingView alerts), and what would prove it wrong.
+   - **Setup tags** describe entry quality. They don't change the score; the scorecard tracks whether they help:
+     - *Held up*: made a higher low while the S&P 500 made a lower low
+     - *8/21 cross*: 8-day EMA crossed the 21-day in the idea's direction in the last 10 days
+     - *Tightening*: last 10 days' ranges well below their norm
+     - *Sellers drying up*: volume on days against the idea below average
+     - *200-day setup*: pulling back into the 200-day from the right side, or just reclaimed it
+7. **What changed** compares with the previous run: NEW, TRIGGERED (EARLY → confirmed), UPGRADED, DOWNGRADED, and a "get out" list for active ideas whose thesis flipped, whose price stopped confirming, or whose stop was hit. If yesterday's best idea or next-up idea disappears completely, it's listed too: "dropped out of today's scan" or "no price data: delisted, acquired or ticker changed". Yesterday's qualifying scanned stocks are always re-checked, so exits have a real reason.
 8. **Unexplained moves** lists big trends with no thesis in the model. These aren't ideas. They're prompts to go and find out why.
 
 9. **Already priced in.** The 2-year yield minus the Fed funds rate shows what the market already expects the Fed to do. For bond ideas it counts as evidence: if more than 0.75pp of cuts are already priced in, that votes against buying bonds, because most of the rally has happened.
 10. **Upcoming events.** The next Fed decisions and CPI releases (official dates from federalreserve.gov and bls.gov) appear at the top. Any idea gets an "event risk" flag when one is within 10 days. **Update the `EVENTS` list in the script once a year.**
 11. **Separate bets.** Best ideas whose daily returns moved together over the last 6 months (correlation 0.6 or higher, direction-adjusted) are grouped. For example, short Nasdaq plus long Bitcoin can be one liquidity bet. Size each group as one position.
-12. **Scorecard.** Each idea is logged in `idea_log.csv` when it first qualifies (and again only after 30 days), then scored after 1 week, 1 month and 3 months: hit rate, average return in the idea's direction, and how often the stop was hit, by timing state and conviction band. This shows whether high conviction and FRESH timing actually work. It needs a few months of daily runs before the numbers mean much.
+12. **Scorecard.** Each idea is logged in `data/idea_log.csv` when it first qualifies (and again only after 30 days), then scored after 1 week, 1 month and 3 months: hit rate, average return in the idea's direction, and how often the stop was hit, by timing state, conviction band and setup tag.
+   - **Verdict line:** "Does conviction predict returns?" compares graded ideas scored 60+ with 40–59. It says YES, NOT YET, or NOT ENOUGH DATA (it needs 20+ ideas in each group, usually 1–2 months of daily runs). Until it says YES, treat the score as a gate, not a ranking you can trust.
+   - **No survivorship bias:** ideas that stop trading (delisted, acquired) are scored at the last price seen, so failures aren't silently dropped.
 
 **Without FRED** (for example on a network that blocks it), the regime has only 3 inputs and some evidence is missing, so conviction scores come out lower. That's deliberate. A free FRED API key restores the full evidence.
 
 ## Themes: spotting a sector trend early
+
+The Themes section has three parts, from broad to narrow:
+
+1. **Sector rotation:** 14 sector ETFs (XLK, SMH, IGV, XLC, XLY, XLF, XLI, XLE, XLV, XLB, XLP, XLU, XLRE, IWM) against SPY and QQQ over 1 and 3 months. Leading = ahead and still gaining; Improving = behind but gaining this month (where new leadership often starts); Weakening; Lagging.
+2. **Radar (bottom-up):** every liquid stock grouped by its SEC industry code (fetched once, cached in `data/sic_cache.json`).
+   - Tiers: Lead = 9-day EMA > 21 > 50; Lag = 9 < 21 < 50; Mediocre = anything else.
+   - Scans: Potent = up 4%+ in a day on $20m+ traded; Leader = top 5% by 1-month return.
+   - An industry is **heating up** when 3+ of its stocks (and 25%+ of the group) newly turn strong at once (upgraded to Lead in the last 5 days, or a first potent-scan hit in 3 weeks) while the group wasn't already leading 10 days ago. It finds themes that aren't on any list. Tune it with `RADAR`.
+   - A "Leader scan" fold lists the 15 biggest 1-month movers.
+3. **Theme baskets (top-down):** the hand-picked baskets below, with their gates.
 
 Section 4 of the report tracks 23 themes. Each one is a basket of stocks that share one driver, such as memory chips, AI power, gold miners, defence or crypto stocks. Every run builds an equal-weight index for each basket and checks four gates:
 
@@ -142,7 +166,7 @@ The engine runs on GitHub's free cloud computers at 06:30 Macau/HK time, Tuesday
 One-time setup (about 10 minutes, all in the browser):
 1. **Create a repository** on github.com (New → name it e.g. `trade-ideas`).
    - **Public**: the report gets a free web link (GitHub Pages), but anyone can see it.
-   - **Private**: free Pages for private repos needs GitHub Pro. Without it, you open `docs/latest_report.html` from the repo yourself.
+   - **Private**: free Pages for private repos needs GitHub Pro. Without it, you open `docs/index.html` from the repo yourself.
 2. **Upload the files**: Add file → Upload files → drag in `trade_ideas.py`, `README.md` and `.gitignore`. On a Mac, press Cmd+Shift+. to show hidden files. Then commit.
 3. **Add the workflow**: Actions tab → "set up a workflow yourself" → name the file `trade_ideas.yml` → paste in the contents of `.github/workflows/trade_ideas.yml` → commit.
 4. **Keys.** Settings → Secrets and variables → Actions → New repository secret. Add `FRED_API_KEY`, `FINNHUB_API_KEY` and `SEC_CONTACT_EMAIL` (your email).
@@ -157,6 +181,48 @@ Notes:
 
 ### 3. Google Colab: in a browser, no install
 Open colab.research.google.com → File → Upload notebook → `trade_ideas_colab.ipynb`, then run the cells top to bottom. Good for an occasional run from any computer.
+
+## Layout
+
+The report opens on **Today**: the glance box, your positions, what changed (exits first), best ideas and next up. The other tabs hold the reference material: **Markets** (board, liquidity regime and backtest), **Themes** (sector rotation, radar, baskets), **Crypto**, **All ideas** (incl. recent IPOs and unexplained moves) and **Scorecard** (incl. alerts). Links in the glance box jump to the right tab. Idea cards show the 3 strongest facts, the plan and targets; the chart, full evidence and options plan are folded underneath.
+
+## My positions (private)
+
+Add your own trades and every run checks them: P&L, R multiple, distance to your stop, whether the thesis still holds, and an action (hold / partial profits at 2R or 3R / tighten / exit).
+
+Format (CSV; only `ticker` and `entry_date` are required):
+```
+ticker,side,entry_date,entry_price,size,stop,note
+HPE,long,2026-10-01,22.10,500,,AI servers
+NVDA,long,2026-11-03,,$10000,180,
+```
+`size` is shares/units or an amount like `$10000`. Without `stop`, the engine's stop is used.
+
+- **On GitHub (repo is public):** never put the list in the repo. Add two secrets: `POSITIONS` (paste the CSV text) and `POSITIONS_PASSWORD`. The section is encrypted in the page (AES-256, key from your password) and you unlock it in the browser; it's also kept out of the run log. Without the password secret the section is left out.
+- **On your Mac:** put `positions.csv` next to the script (it's in `.gitignore`); the section is shown unencrypted.
+
+## Recent IPOs
+
+New listings can't become ideas until they have about 210 trading days of prices (the 200-day average needs them). Until then, liquid listings under 10 months old appear in a **Recent IPOs** fold at the top of "All ideas", timed on the IPO range instead:
+- **BREAKOUT:** above the first-week high (and the 50-day once it exists)
+- **BASING:** between the first-day open and the first-week high
+- **BROKEN:** more than 2% below the first-day open
+
+Also saved as `data/recent_ipos.csv`.
+
+## Output folder
+
+```
+docs/
+  index.html          today's report (latest_report.html when run without --site)
+  premarket.html      pre-market check
+  check_latest.html   latest trade check
+  history/            dated reports and idea CSVs (last 20), per-trade checks
+  data/               memory between runs (latest_ideas.csv, idea_log.csv, themes.csv, crypto_oi.csv),
+                      caches (form4_cache.json, us_listings.json, sic_cache.json), spreadsheets
+                      (markets, options_plan, radar_industries, recent_ipos, crypto), TradingView files, last_run.log
+```
+Files from the old flat layout are moved automatically on the first run.
 
 ## Pre-market and after hours
 
@@ -207,7 +273,7 @@ Shows what the engine would have said on the day you entered, using only informa
 python3 trade_ideas.py --check HPE --date 2026-10-01 --side long
 ```
 
-From your phone on GitHub: Actions → Trade Ideas → Run workflow → type `HPE 2026-10-01 long` in the box → Run. The result is at `docs/check_latest.html` (or `https://YOUR_USERNAME.github.io/trade-ideas/check_latest.html` with Pages).
+From your phone on GitHub: Actions → Trade Ideas → Run workflow → type `HPE 2026-10-01 long` in the box → Run. The result is at `docs/check_latest.html` (each check is also kept in `docs/history/`) (or `https://YOUR_USERNAME.github.io/trade-ideas/check_latest.html` with Pages).
 
 The report shows:
 - **Then:** the thesis, conviction, timing state and the stop it would have set. It uses only SEC filings already published, insider filings and analyst ratings up to that day, and the regime from data up to that day. Yahoo EPS revisions are left out because no history exists for them.

@@ -113,6 +113,8 @@ FRED = {
     "ecb_assets": "ECBASSETSW", "boj_assets": "JPNASSETS",   # global liquidity: ECB and Bank of Japan balance sheets
     # used by the Markets monitor only
     "ust3m": "DGS3MO", "ust5y": "DGS5", "ust30y": "DGS30", "be10y": "T10YIE", "ig_spread": "BAMLC0A0CM",
+    # liquidity regime v2
+    "nfci": "NFCI", "sofr": "SOFR", "iorb": "IORB", "ioer": "IOER", "m2": "M2SL",
 }
 
 # ============================================================================ MARKETS MONITOR - edit freely
@@ -207,9 +209,11 @@ def fetch_fred(series_id: str, start: str, timeout: int = 12) -> pd.Series:
     s.index = pd.to_datetime(df["date"])
     return s.dropna()
 
-def load_macro_live(start: str) -> dict[str, pd.Series]:
+def load_macro_live(start: str, keys: list | None = None) -> dict[str, pd.Series]:
     out, fails = {}, 0
     for k, sid in FRED.items():
+        if keys is not None and k not in keys:
+            continue
         for attempt in range(2):
             try:
                 out[k] = fetch_fred(sid, start); fails = 0
@@ -253,6 +257,20 @@ def fill_macro_gaps(macro: dict, prices: dict) -> tuple[dict, list[str]]:
     if not any(k.startswith("r3m_") for k in m):
         notes.append("no FX rate-gap data - FX ideas fall back to trend only")
     return m, notes
+
+def load_history_max(tickers: list[str], out_dir: str) -> dict[str, pd.DataFrame]:
+    """Full daily history (for the regime backtest)."""
+    yf = _setup_yfinance(out_dir)
+    out = {}
+    for t in tickers:
+        try:
+            d = yf.download(t, period="max", interval="1d", auto_adjust=True, progress=False, threads=False, timeout=30)
+            if isinstance(d.columns, pd.MultiIndex): d.columns = d.columns.get_level_values(0)
+            if not d.empty: out[t] = d[["Open", "High", "Low", "Close"]].dropna()
+        except Exception:
+            pass
+        time.sleep(0.5)
+    return out
 
 def raise_open_file_limit():
     """macOS allows only 256 open files per program by default; parallel downloads can exhaust that."""
@@ -316,7 +334,7 @@ _TICK_OK = __import__("re").compile(r"^[A-Z]{1,5}(-[A-Z])?$")
 def load_us_listings(out_dir: str) -> dict[str, str]:
     """{ticker: company name} for every NYSE/Nasdaq listing the SEC knows (US companies and ADRs).
     Cached so a failed download falls back to the last good list."""
-    cache = os.path.join(out_dir, "us_listings.json")
+    cache = dpath(out_dir, "us_listings.json")
     try:
         js = _get_json("https://www.sec.gov/files/company_tickers_exchange.json", {"User-Agent": SEC_UA})
         f = js.get("fields") or ["cik", "name", "ticker", "exchange"]
@@ -345,18 +363,22 @@ def dollar_volume(d: pd.DataFrame, n: int = 50) -> float:
 
 def scan_funnel(prices: dict, core: set, names: dict) -> tuple[list[str], dict]:
     """Liquidity + timing filter. Returns (survivors, stats)."""
-    st = {"listed": len(names), "with_prices": 0, "liquid": 0, "trending": 0}
+    st = {"listed": len(names), "with_prices": 0, "liquid": 0, "trending": 0, "liquid_list": [], "ipo_list": []}
     keep = []
     for t, d in prices.items():
         if t in core or t not in names:
             continue
         st["with_prices"] += 1
-        if len(d) < 210 or float(d["Close"].iloc[-1]) < SCAN["min_price"]:
+        if len(d) < 20 or float(d["Close"].iloc[-1]) < SCAN["min_price"]:
             continue
-        dv = dollar_volume(d)
+        dv = dollar_volume(d, min(50, len(d)))
         if not dv >= SCAN["min_dollar_vol"]:
             continue
-        st["liquid"] += 1
+        if len(d) < 210:                                  # too young for the 200-day: recent IPO
+            st["ipo_list"].append(t)
+            if len(d) >= 60: st["liquid_list"].append(t)
+            continue
+        st["liquid"] += 1; st["liquid_list"].append(t)
         pf = price_frame(d)
         if any(timing(pf, s_)["state"] in ("FRESH", "CONFIRMED", "EARLY") for s_ in (1, -1)):
             keep.append(t)
@@ -403,6 +425,7 @@ def load_fundamentals_live(tickers: list[str]) -> dict[str, dict]:
             info = tk.info or {}
             f["revenue_growth"] = info.get("revenueGrowth")
             f["fwd_eps"], f["ttm_eps"] = info.get("forwardEps"), info.get("trailingEps")
+            f["sector"], f["industry"], f["mcap"] = info.get("sector"), info.get("industry"), info.get("marketCap")
             try:  # analyst revisions to next fiscal year EPS
                 et = tk.get_eps_trend() if hasattr(tk, "get_eps_trend") else tk.eps_trend
                 if et is not None and len(et):
@@ -593,7 +616,10 @@ def load_sec(stocks: list[str], asof: str | None = None) -> dict:
         if not c:
             continue                                   # e.g. foreign filers (TSM, ASML, NVO) file IFRS 20-Fs
         try:
-            facts = _get_json(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{c:010d}.json", {"User-Agent": SEC_UA})["facts"].get("us-gaap", {})
+            allf = _get_json(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{c:010d}.json", {"User-Agent": SEC_UA})["facts"]
+            facts = allf.get("us-gaap", {})
+            sh = [e for e in allf.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+                  if not asof or e.get("filed", "") <= asof]
             best = None
             for name in REV_CONCEPTS:
                 if name in facts:
@@ -606,6 +632,9 @@ def load_sec(stocks: list[str], asof: str | None = None) -> dict:
                 oi = ttm_pair(quarterly_series(facts["OperatingIncomeLoss"], asof)) if "OperatingIncomeLoss" in facts else None
                 if oi and oi[2] == best[2] and best[0] > 0:
                     rec["sec_margin_now"], rec["sec_margin_prev"] = oi[0] / best[0], oi[1] / best[1]
+            if sh:
+                last_filed = max(e.get("filed", "") for e in sh)
+                rec["shares"] = sum(float(e["val"]) for e in sh if e.get("filed", "") == last_filed)   # all share classes
             if rec:
                 out[t] = rec
         except Exception:
@@ -649,7 +678,7 @@ def parse_form4(xml_text: str) -> list[dict]:
 def load_insiders(stocks: list[str], out_dir: str, days: int = 90, max_filings: int = 25, asof: dt.date | None = None) -> dict:
     """{ticker: summary of open-market insider buying in the last `days`}. Parsed filings are cached on disk,
     so later runs only download new Form 4s."""
-    cache_path = os.path.join(out_dir, "form4_cache.json")
+    cache_path = dpath(out_dir, "form4_cache.json")
     try:
         cache = json.load(open(cache_path))
     except Exception:
@@ -719,7 +748,8 @@ def insider_evidence(ins: dict | None) -> list[dict]:
         return []
     who = f"{ins['buyers']} insider{'s' if ins['buyers'] > 1 else ''}" + (" incl. CEO/CFO" if ins["ceo_cfo"] else "")
     val = f"${v / 1e6:.1f}M" if v >= 1e6 else f"${v / 1e3:.0f}k"
-    return [ev(f"Insider open-market buying, 90 days (SEC Form 4): {who}, latest {ins['last']}", val, 1)]
+    very = (ins["buyers"] >= 2 and ins["ceo_cfo"]) or v >= 1_000_000
+    return [ev(f"Insider open-market buying, 90 days (SEC Form 4): {who}, latest {ins['last']}", val, 1, s=1.0 if very else 0.6)]
 
 # --- CFTC Commitments of Traders (no key): speculators' net positioning, weekly. Legacy futures-only report.
 COT_CODES = {   # Yahoo ticker -> (CFTC contract market code, sign: +1 if COT long = long this ticker)
@@ -777,9 +807,9 @@ def make_demo(tickers: list[str], seed: int = 7):
         lo = close * (1 - np.abs(rng.normal(0, vol / 2, len(idx))))
         prices[t] = pd.DataFrame({"Open": close, "High": hi, "Low": lo, "Close": close,
                                   "Volume": rng.lognormal(13.5, 1.0) * np.ones(len(idx))}, index=idx)
-    d = pd.date_range(end=pd.Timestamp.today(), periods=900, freq="D")
-    lin = lambda a, b: pd.Series(np.linspace(a, b, len(d)), index=d)
-    m = pd.date_range(end=pd.Timestamp.today(), periods=30, freq="MS")
+    d = pd.date_range(end=pd.Timestamp.today(), periods=2400, freq="D")
+    lin = lambda a, b: pd.Series(np.linspace(a, b, len(d)) + np.cumsum(rng.normal(0, abs(b - a) / 300 + abs(a) * 0.0015, len(d))), index=d)
+    m = pd.date_range(end=pd.Timestamp.today(), periods=80, freq="MS")
     mlin = lambda a, b: pd.Series(np.linspace(a, b, len(m)), index=m)
     macro = {"fed_funds": lin(5.3, 3.6), "ust2y": lin(4.8, 3.5), "ust10y": lin(4.3, 4.4),
              "real10y": lin(2.1, 1.8), "cpi": pd.Series(np.linspace(300, 324, len(m)), index=m),
@@ -788,10 +818,13 @@ def make_demo(tickers: list[str], seed: int = 7):
              "r3m_GBP": mlin(5.3, 3.9), "r3m_JPY": mlin(0.0, 0.7), "r3m_AUD": mlin(4.3, 3.7),
              "r3m_CAD": mlin(5.0, 2.7), "r3m_CHF": mlin(1.7, 0.0), "r3m_NZD": mlin(5.6, 3.0),
              "ecb_assets": lin(6.9e6, 6.3e6), "boj_assets": mlin(7.5e6, 7.3e6),
-             "ust3m": lin(5.4, 3.7), "ust5y": lin(4.2, 3.8), "ust30y": lin(4.4, 4.7), "be10y": lin(2.3, 2.3), "ig_spread": lin(1.3, 0.85)}
+             "ust3m": lin(5.4, 3.7), "ust5y": lin(4.2, 3.8), "ust30y": lin(4.4, 4.7), "be10y": lin(2.3, 2.3), "ig_spread": lin(1.3, 0.85),
+             "nfci": lin(-0.3, -0.5), "sofr": lin(5.31, 3.62), "iorb": lin(5.30, 3.65), "m2": pd.Series(np.linspace(20e3, 22.5e3, len(m)), index=m)}
     fund = {t: {"revenue_growth": rng.normal(0.08, 0.12), "fwd_eps": 5 + rng.normal(0.5, 1),
                 "ttm_eps": 5.0, "eps_now": 6 + rng.normal(0, 0.3), "eps_90d": 6.0,
-                "margin_now": 0.2 + rng.normal(0, 0.03), "margin_prev": 0.2}
+                "margin_now": 0.2 + rng.normal(0, 0.03), "margin_prev": 0.2,
+                "sector": "Technology", "industry": ["Semiconductors", "Software—Infrastructure", "Medical Devices", "Specialty Retail"][hash(t) % 4],
+                "mcap": float(np.exp(rng.uniform(np.log(5e8), np.log(3e12))))}
             for t in tickers}
     return prices, macro, fund
 
@@ -889,37 +922,86 @@ def fx_differential(m: dict, ccy: str):
 
 REGIME_WEIGHT = 3.0   # all liquidity inputs together count as 3 facts: they describe one shared backdrop
 
-def ev(label: str, value: str, vote: int, w: float = 1.0) -> dict:
-    return {"label": label, "value": value, "vote": int(vote), "w": float(w)}
+def ev(label: str, value: str, vote: int, w: float = 1.0, s: float = 1.0) -> dict:
+    """One fact. vote = direction (+1/-1/0), w = weight (independent facts = 1), s = strength 0.3-1.0."""
+    return {"label": label, "value": value, "vote": int(vote), "w": float(w), "s": round(float(s), 2)}
+
+# --- graded strength: how strong is a 'yes'? For stocks, measured against all stocks checked in the same run
+#     (0.3 = weakest that still counts, 1.0 = top of the pack). Fallback when there's no comparison set: fixed bands.
+STRENGTH_BANDS = {"eps_rev": (0.01, 0.20), "rec": (0.10, 0.50), "rev_g": (0.10, 0.40), "margin": (0.005, 0.04),
+                  "fwd_eps": (0.10, 0.50), "rs": (0.05, 0.30)}       # (threshold for a vote, 'very strong' level)
+STRENGTH_REF: dict = {}
+
+def strength(kind: str, x: float) -> float:
+    if x is None or not np.isfinite(x):
+        return 1.0
+    ref = STRENGTH_REF.get(kind, {}).get(1 if x > 0 else -1)
+    if ref is not None and len(ref) >= 15:
+        pct = float(np.searchsorted(ref, abs(x), side="right")) / len(ref)
+        return 0.3 + 0.7 * min(max(pct, 0.0), 1.0)
+    lo, hi = STRENGTH_BANDS.get(kind, (0, 1))
+    return 0.3 + 0.7 * min(max((abs(x) - lo) / (hi - lo), 0.0), 1.0) if hi > lo else 1.0
+
+def stock_raw_facts(f: dict, rs: float | None = None) -> dict:
+    """The raw numbers behind each stock fact (same rules as fundamental_evidence)."""
+    out = {}
+    if f.get("eps_now") and f.get("eps_90d"):
+        out["eps_rev"] = f["eps_now"] / f["eps_90d"] - 1
+    if f.get("rec_now") is not None and f.get("rec_3m") is not None:
+        out["rec"] = f["rec_now"] - f["rec_3m"]
+    g = f.get("sec_rev_growth") if f.get("sec_rev_growth") is not None else f.get("revenue_growth")
+    if g is not None:
+        out["rev_g"] = g
+    if f.get("sec_margin_now") is not None and f.get("sec_margin_prev") is not None:
+        out["margin"] = f["sec_margin_now"] - f["sec_margin_prev"]
+    elif f.get("margin_now") is not None and f.get("margin_prev") is not None:
+        out["margin"] = f["margin_now"] - f["margin_prev"]
+    if f.get("fwd_eps") and f.get("ttm_eps") and f["ttm_eps"] > 0:
+        out["fwd_eps"] = f["fwd_eps"] / f["ttm_eps"] - 1
+    if rs is not None:
+        out["rs"] = rs
+    return out
+
+def set_strength_ref(funds: dict, prices: dict, tickers: list[str]):
+    """Distribution of each fact across today's stocks, split by sign, for percentile strength."""
+    vals: dict = {}
+    for t in tickers:
+        for k, x in stock_raw_facts(funds.get(t, {}), relative_strength(t, prices)).items():
+            if x is not None and np.isfinite(x):
+                vals.setdefault(k, {}).setdefault(1 if x > 0 else -1, []).append(abs(float(x)))
+    STRENGTH_REF.clear()
+    for k, d_ in vals.items():
+        STRENGTH_REF[k] = {sg: np.sort(np.array(v)) for sg, v in d_.items()}
 
 def regime_evidence(R: dict, flip: int = 1) -> list[dict]:
-    lines = [(lab, val, vote) for _, lab, val, vote, _ in R["conditions"] if vote != 0]
+    """Liquidity inputs as evidence (they share one combined weight). v2 votes are graded: sign = direction, size = strength."""
+    lines = [(lab, val, float(vote)) for _, lab, val, vote, _ in R["conditions"] if abs(float(vote)) >= 0.05]
     w = REGIME_WEIGHT / len(lines) if lines else 1.0
-    return [ev(lab, val, vote * flip, w) for lab, val, vote in lines]
+    return [ev(lab, val, (1 if g > 0 else -1) * flip, w, s=min(1.0, max(0.3, abs(g)))) for lab, val, g in lines]
 
 def fundamental_evidence(f: dict) -> list[dict]:
     out = []
     if f.get("eps_now") and f.get("eps_90d"):
         rev = f["eps_now"] / f["eps_90d"] - 1
-        out.append(ev("Next-year EPS estimate, change over 90 days", f"{rev:+.1%}", sgn(rev, 0.01)))
+        out.append(ev("Next-year EPS estimate, change over 90 days", f"{rev:+.1%}", sgn(rev, 0.01), s=strength("eps_rev", rev)))
     if f.get("rec_now") is not None and f.get("rec_3m") is not None:      # Finnhub
         dr = f["rec_now"] - f["rec_3m"]
-        out.append(ev(f"Analyst ratings trend, 3 months ({f.get('rec_n', '?')} analysts, Finnhub)", f"{dr:+.2f}", sgn(dr, 0.1)))
+        out.append(ev(f"Analyst ratings trend, 3 months ({f.get('rec_n', '?')} analysts, Finnhub)", f"{dr:+.2f}", sgn(dr, 0.1), s=strength("rec", dr)))
     if f.get("sec_rev_growth") is not None:                                 # SEC filings beat Yahoo when available
         g = f["sec_rev_growth"]
-        out.append(ev(f"Revenue growth, trailing 12m y/y (SEC filings to {f.get('sec_period', '')})", f"{g:+.0%}", 1 if g > 0.10 else (-1 if g < 0 else 0)))
+        out.append(ev(f"Revenue growth, trailing 12m y/y (SEC filings to {f.get('sec_period', '')})", f"{g:+.0%}", 1 if g > 0.10 else (-1 if g < 0 else 0), s=strength("rev_g", g)))
     elif f.get("revenue_growth") is not None:
         g = f["revenue_growth"]
-        out.append(ev("Revenue growth (latest quarter, y/y)", f"{g:+.0%}", 1 if g > 0.10 else (-1 if g < 0 else 0)))
+        out.append(ev("Revenue growth (latest quarter, y/y)", f"{g:+.0%}", 1 if g > 0.10 else (-1 if g < 0 else 0), s=strength("rev_g", g)))
     if f.get("sec_margin_now") is not None and f.get("sec_margin_prev") is not None:
         dm = f["sec_margin_now"] - f["sec_margin_prev"]
-        out.append(ev("Operating margin, trailing 12m vs prior 12m (SEC filings)", f"{dm * 100:+.1f}pp", sgn(dm, 0.005)))
+        out.append(ev("Operating margin, trailing 12m vs prior 12m (SEC filings)", f"{dm * 100:+.1f}pp", sgn(dm, 0.005), s=strength("margin", dm)))
     elif f.get("margin_now") is not None and f.get("margin_prev") is not None:
         dm = f["margin_now"] - f["margin_prev"]
-        out.append(ev("Operating margin, last 4Q vs prior 4Q", f"{dm * 100:+.1f}pp", sgn(dm, 0.005)))
+        out.append(ev("Operating margin, last 4Q vs prior 4Q", f"{dm * 100:+.1f}pp", sgn(dm, 0.005), s=strength("margin", dm)))
     if f.get("fwd_eps") and f.get("ttm_eps") and f["ttm_eps"] > 0:
         fg = f["fwd_eps"] / f["ttm_eps"] - 1
-        out.append(ev("Forward EPS vs trailing EPS", f"{fg:+.0%}", 1 if fg > 0.10 else (-1 if fg < 0 else 0)))
+        out.append(ev("Forward EPS vs trailing EPS", f"{fg:+.0%}", 1 if fg > 0.10 else (-1 if fg < 0 else 0), s=strength("fwd_eps", fg)))
     return [e for e in out if e["vote"] != 0]
 
 def cot_evidence(cot: dict | None) -> list[dict]:
@@ -944,11 +1026,11 @@ def macro_evidence(driver: str, R: dict, macro: dict, prices: dict, fund: dict |
     elif driver == "equity_def":
         E = regime_evidence(R, -1)                       # tight liquidity favours defensives
     elif driver == "stock":
-        E = ([reg_line] if reg_line["vote"] else []) + fundamental_evidence(fund or {}) + insider_evidence((fund or {}).get("insider"))
+        E = ([reg_line] if reg_line["vote"] else []) + fundamental_evidence(fund or {}) + insider_evidence((fund or {}).get("insider")) + sector_evidence(fund or {})
         rs = relative_strength(ticker, prices)
         if rs is not None:
             bname = "Hang Seng" if ticker.endswith(".HK") else "S&P 500"
-            E.append(ev(f"Relative strength vs the {bname}, 3 months", f"{rs:+.1%}", 1 if rs > 0.05 else (-1 if rs < -0.05 else 0)))
+            E.append(ev(f"Relative strength vs the {bname}, 3 months", f"{rs:+.1%}", 1 if rs > 0.05 else (-1 if rs < -0.05 else 0), s=strength("rs", rs)))
     elif driver in ("duration", "short_rates"):
         if R["d_ff"] is not None:
             E.append(ev("Fed funds rate, 6-month change", f"{R['d_ff']:+.2f}pp", -sgn(R["d_ff"], 0.05)))
@@ -1013,7 +1095,8 @@ def relative_strength(t: str, prices: dict) -> float | None:
 
 def score_thesis(E: list[dict], driver: str):
     """Direction and conviction from evidence only (weighted: the liquidity inputs share one weight of 3).
-    Full conviction needs 4 agreeing independent facts (5 for single stocks). Returns (dir, conviction, n_for, n_against, w_for)."""
+    Each fact counts by its strength (0.3-1.0), so 100 needs 4 agreeing facts that are all very strong (5 for single stocks).
+    Returns (dir, conviction, n_for, n_against, w_for)."""
     if not E:
         return 0, 0.0, 0, 0, 0.0
     W = sum(e.get("w", 1.0) for e in E)
@@ -1023,10 +1106,11 @@ def score_thesis(E: list[dict], driver: str):
         return 0, 0.0, 0, 0, 0.0
     n_for = sum(e["vote"] == d for e in E)
     n_against = sum(e["vote"] == -d for e in E)
-    w_for = sum(e.get("w", 1.0) for e in E if e["vote"] == d)
-    w_against = sum(e.get("w", 1.0) for e in E if e["vote"] == -d)
+    w_for = sum(e.get("w", 1.0) for e in E if e["vote"] == d)                                   # how many facts agree
+    f_for = sum(e.get("w", 1.0) * e.get("s", 1.0) for e in E if e["vote"] == d)                # ... and how strongly
+    f_against = sum(e.get("w", 1.0) * e.get("s", 1.0) for e in E if e["vote"] == -d)
     floor = 5 if driver == "stock" else 4                 # stocks have more possible facts: full conviction needs 5
-    conv = 100 * max(0.0, w_for - 0.5 * w_against) / max(W, floor)
+    conv = 100 * max(0.0, f_for - 0.5 * f_against) / max(W, floor)
     if driver == "equity_def":
         conv *= 0.6                                       # 'defensives hold up' is a relative, weaker claim
     return d, round(min(conv, 100), 0), n_for, n_against, round(w_for, 2)
@@ -1101,7 +1185,10 @@ def timing(pf: dict, d: int) -> dict:
     risk = abs(entry - stop) / entry if entry else None
     ext_target = pf["hi52"] if d > 0 else pf["lo52"]
     room = d * (ext_target / entry - 1) if entry else None
-    out.update(entry=entry, stop=stop, risk_pct=risk,
+    at_extreme = room is not None and risk and room < 0.05        # breaking out near / to new highs (lows for shorts)
+    if at_extreme:
+        room = 3 * risk                                            # no overhead resistance: use a 3R target instead
+    out.update(entry=entry, stop=stop, risk_pct=risk, at_extreme=bool(at_extreme),
                size=(RISK_PER_IDEA / risk) if risk else None,
                room_to_extreme=room, r_multiple=(room / risk) if (risk and room and room > 0) else None)
     return out
@@ -1112,6 +1199,10 @@ STATE_ORDER = {"FRESH": 0, "CONFIRMED": 1, "MATURE": 2, "STRETCHED": 3, "EARLY":
 def build_ideas(prices, macro, funds, R, extra: list | None = None):
     rows, sparks = [], {}
     core = {u[0] for u in UNIVERSE}
+    set_strength_ref(funds, prices, [u[0] for u in UNIVERSE + (extra or []) if u[3] == "stock"])
+    if not SECTOR_STATE:
+        build_sectors(prices)
+    spy_ = prices.get("SPY")
     for t, name, cls, driver, bmk in UNIVERSE + (extra or []):
         d_ = prices.get(t)
         if d_ is None or len(d_) < 210:
@@ -1119,7 +1210,10 @@ def build_ideas(prices, macro, funds, R, extra: list | None = None):
         pf = price_frame(d_)
         E = macro_evidence(driver, R, macro, prices, funds.get(t), t)
         d, conv, n_for, n_against, w_for = score_thesis(E, driver)
+        f_ = funds.get(t, {}) if cls == "Stocks" else {}
+        mcap = f_.get("mcap") or ((f_["shares"] * float(pf["c"].iloc[-1])) if f_.get("shares") else None)
         base = {"ticker": t, "name": name, "asset_class": cls, "price": float(pf["c"].iloc[-1]), "atr": pf["atr"], "scan": t not in core,
+                "sector": f_.get("sector"), "industry": f_.get("industry"), "mcap": mcap,
                 "r3": pf["r3"], "r12": pf["r12"]}
         if d == 0 and t not in core:
             continue                                     # scanned stocks only show up when they have a thesis
@@ -1131,14 +1225,18 @@ def build_ideas(prices, macro, funds, R, extra: list | None = None):
                          "state": "UNEXPLAINED" if strong else "NO THESIS", "timing": "", "evidence": json.dumps(E)})
             continue
         tm = timing(pf, d)
+        tags = setup_tags(d_, spy_, d) if cls in ("Stocks", "Equities") else []
+        R_ = abs(tm["entry"] - tm["stop"]) if tm.get("entry") and tm.get("stop") else None
         sup = [f"{e['label']} {e['value']}" for e in E if e["vote"] == d]
         con = [f"{e['label']} {e['value']}" for e in E if e["vote"] == -d]
         rows.append({**base, "direction": "LONG" if d > 0 else "SHORT", "conviction": conv,
                      "n_for": n_for, "n_against": n_against, "w_for": w_for, "state": tm["state"], "timing": tm["timing"],
                      "entry": tm["entry"], "stop": tm["stop"], "risk_pct": tm["risk_pct"], "size": tm["size"],
-                     "room_to_extreme": tm["room_to_extreme"], "r_multiple": tm["r_multiple"],
+                     "room_to_extreme": tm["room_to_extreme"], "r_multiple": tm["r_multiple"], "at_extreme": tm.get("at_extreme", False),
                      "trigger_date": str(tm.get("trigger_date", ""))[:10], "days_since": tm.get("days_since"),
                      "move_since": tm.get("move_since"), "trigger_level": tm.get("trigger_level"),
+                     "tags": "|".join(tags),
+                     "target_2r": (tm["entry"] + d * 2 * R_) if R_ else None, "target_3r": (tm["entry"] + d * 3 * R_) if R_ else None,
                      "supporting": " | ".join(sup), "against": " | ".join(con), "evidence": json.dumps(E)})
         sparks[t] = {"c": pf["c"].iloc[-252:], "ma50": pf["ma50"].iloc[-252:], "stop": tm["stop"],
                      "trigger": tm.get("trigger_date"), "level": tm.get("trigger_level")}
@@ -1162,8 +1260,8 @@ def build_ideas(prices, macro, funds, R, extra: list | None = None):
     df["next_up"] = df.ticker.isin(nxt)
     return df, sparks
 
-def changes_vs_previous(df: pd.DataFrame, prev_path: str):
-    """Tag each idea NEW / TRIGGERED / UPGRADED / DOWNGRADED and list exits."""
+def changes_vs_previous(df: pd.DataFrame, prev_path: str, prices: dict | None = None):
+    """Tag each idea NEW / TRIGGERED / UPGRADED / DOWNGRADED and list exits (incl. ideas that vanished)."""
     df["change"] = ""
     if not os.path.exists(prev_path):
         return df, pd.DataFrame(), False
@@ -1188,7 +1286,19 @@ def changes_vs_previous(df: pd.DataFrame, prev_path: str):
             df.at[i, "change"] = "DOWNGRADED"
     cur = df.set_index("ticker")
     for t, p in prev.iterrows():
-        if not bool(p.get("qualifies", False)) or p.state not in ("FRESH", "CONFIRMED", "MATURE", "STRETCHED") or t not in cur.index:
+        if not bool(p.get("qualifies", False)) or p.state not in ("FRESH", "CONFIRMED", "MATURE", "STRETCHED"):
+            continue
+        if t not in cur.index:                        # vanished: delisted / acquired, or dropped out of the scan shortlist
+            if not (str(p.get("best_idea")).lower() == "true" or str(p.get("next_up")).lower() == "true"):
+                continue                              # only warn about ideas you might actually be holding
+            d_ = (prices or {}).get(t)
+            if d_ is not None and len(d_):
+                pn = float(d_["Close"].iloc[-1])
+                hit = pd.notna(p.get("stop")) and (pn <= p.stop if p.direction == "LONG" else pn >= p.stop)
+                why = (f"stop {fmt_price(p.stop)} hit; " if hit else "") + "dropped out of today's scan (no longer passes the trend or evidence checks)"
+            else:
+                pn, why = np.nan, "no price data today: delisted, acquired or ticker changed - check the news"
+            exits.append({"ticker": t, "name": p["name"], "was": p.direction, "price_then": p.price, "price_now": pn, "reason": why})
             continue
         c = cur.loc[t]
         still_active = bool(c.get("qualifies", False)) and c.direction == p.direction and c.state in ("FRESH", "CONFIRMED", "MATURE", "STRETCHED")
@@ -1252,9 +1362,14 @@ def independent_bets(df: pd.DataFrame, prices: dict, threshold: float = 0.6) -> 
 def update_log_and_scorecard(df: pd.DataFrame, prices: dict, out: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Log each idea once (when it first qualifies; again only after 30 days), then score every logged
     idea at 5 / 21 / 63 trading days: return in the idea's direction, and whether the stop was hit first."""
-    path = os.path.join(out, "idea_log.csv")
+    path = dpath(out, "idea_log.csv")
     log = pd.read_csv(path, parse_dates=["logged"]) if os.path.exists(path) else pd.DataFrame(
         columns=["logged", "ticker", "name", "asset_class", "direction", "state", "conviction", "price", "stop"])
+    for c_ in ("tags", "score_v", "last_px", "last_date"):
+        if c_ not in log.columns: log[c_] = np.nan
+    log["last_px"] = pd.to_numeric(log["last_px"], errors="coerce").astype(float)
+    log["last_date"] = log["last_date"].astype(object)
+    log["tags"] = log["tags"].astype(object)
     today = pd.Timestamp(dt.date.today())
     new = []
     for _, r in df[df.qualifies].iterrows():
@@ -1263,19 +1378,32 @@ def update_log_and_scorecard(df: pd.DataFrame, prices: dict, out: str) -> tuple[
             continue
         new.append({"logged": today, "ticker": r.ticker, "name": r["name"], "asset_class": r.asset_class,
                     "direction": r.direction, "state": r.state, "conviction": r.conviction,
-                    "price": r.price, "stop": r.stop})
+                    "price": r.price, "stop": r.stop, "tags": r.get("tags", ""), "score_v": 2, "last_px": float(r.price), "last_date": today.strftime("%Y-%m-%d")})
     if new:
         log = pd.concat([log, pd.DataFrame(new)], ignore_index=True)
+    for i_, L in log.iterrows():                       # remember the last price we saw (scores delisted names honestly)
+        p = prices.get(L.ticker)
+        if p is not None and len(p):
+            log.at[i_, "last_px"] = float(p["Close"].iloc[-1]); log.at[i_, "last_date"] = str(pd.Timestamp(p.index[-1]).date())
     log.to_csv(path, index=False)
     # score
     rows = []
     for _, L in log.iterrows():
         p = prices.get(L.ticker)
-        if p is None:
+        d = 1 if L.direction == "LONG" else -1
+        rec = {"state": L.state, "conviction": float(L.conviction), "asset_class": L.asset_class,
+               "tags": L.get("tags") if isinstance(L.get("tags"), str) else "", "v2": L.get("score_v") == 2}
+        if p is None:                                  # no data now: delisted / acquired. Score at the last price we saw.
+            if pd.isna(L.get("last_px")):
+                continue
+            held = np.busday_count(pd.Timestamp(L.logged).date(), dt.date.today())
+            for h in (5, 21, 63):
+                if held >= h:
+                    rec[f"r{h}"] = d * (float(L.last_px) / float(L.price) - 1); rec[f"s{h}"] = False
+            rec["delisted"] = True
+            rows.append(rec)
             continue
         after = p[p.index.normalize() > pd.Timestamp(L.logged)]
-        d = 1 if L.direction == "LONG" else -1
-        rec = {"state": L.state, "conviction": float(L.conviction), "asset_class": L.asset_class}
         for h in (5, 21, 63):
             if len(after) >= h:
                 path_ = after.iloc[:h]
@@ -1284,12 +1412,14 @@ def update_log_and_scorecard(df: pd.DataFrame, prices: dict, out: str) -> tuple[
                 rec[f"s{h}"] = hit_stop
         rows.append(rec)
     S = pd.DataFrame(rows)
-    if S.empty or not any(c.startswith("r") for c in S.columns):
-        return log, pd.DataFrame()
+    if S.empty or not any(c.startswith("r") and c[1:].isdigit() for c in S.columns):
+        E_ = pd.DataFrame(); E_.attrs["verdict"] = conviction_verdict(S if not S.empty else pd.DataFrame())
+        return log, E_
     S["band"] = pd.cut(S.conviction, [0, 59.9, 79.9, 100], labels=["40–59", "60–79", "80–100"])
     out_rows = []
+    tag_groups = [(f"Setup: {TAGS[k][0]}", S[S.tags.str.contains(k, na=False)]) for k in TAGS] + [("Setup: no tags", S[S.tags.fillna("") == ""])]
     for label, grp in [("All ideas", S)] + [(f"State: {k}", g) for k, g in S.groupby("state")] + \
-                      [(f"Conviction {k}", g) for k, g in S.groupby("band", observed=True)]:
+                      [(f"Conviction {k}", g) for k, g in S.groupby("band", observed=True)] + [(l_, g_) for l_, g_ in tag_groups if len(g_)]:
         row = {"group": label}
         for h in (5, 21, 63):
             if f"r{h}" in grp and grp[f"r{h}"].notna().any():
@@ -1298,7 +1428,27 @@ def update_log_and_scorecard(df: pd.DataFrame, prices: dict, out: str) -> tuple[
                 row[f"avg{h}"] = float(g[f"r{h}"].mean()); row[f"stop{h}"] = float(g[f"s{h}"].mean())
         if len(row) > 1:                      # skip groups with nothing scored yet
             out_rows.append(row)
-    return log, pd.DataFrame(out_rows)
+    SC = pd.DataFrame(out_rows)
+    SC.attrs["verdict"] = conviction_verdict(S)
+    SC.attrs["delisted"] = int(S.get("delisted", pd.Series(dtype=bool)).fillna(False).sum()) if "delisted" in S else 0
+    return log, SC
+
+def conviction_verdict(S: pd.DataFrame, need: int = 20) -> str:
+    """Does a higher conviction score lead to better results? Graded scores only (logged from v2 onward)."""
+    G = S[S.get("v2", False) == True] if "v2" in S else S.iloc[0:0]
+    for h in (21, 5):
+        if f"r{h}" not in G: continue
+        g = G[G[f"r{h}"].notna()]
+        hi, lo = g[g.conviction >= 60], g[g.conviction < 60]
+        if len(hi) >= need and len(lo) >= need:
+            dh, dl = hi[f"r{h}"].mean(), lo[f"r{h}"].mean()
+            wh, wl = (hi[f"r{h}"] > 0).mean(), (lo[f"r{h}"] > 0).mean()
+            horizon = "1 month" if h == 21 else "1 week"
+            if dh > dl + 0.005 and wh >= wl:
+                return f"YES so far: after {horizon}, ideas scored 60+ averaged {dh:+.1%} ({wh:.0%} right) vs {dl:+.1%} ({wl:.0%}) for 40-59 ({len(hi)} vs {len(lo)} ideas)."
+            return f"NOT YET: after {horizon}, ideas scored 60+ averaged {dh:+.1%} ({wh:.0%} right) vs {dl:+.1%} ({wl:.0%}) for 40-59. Higher scores aren't paying off ({len(hi)} vs {len(lo)} ideas)."
+    n = int(G["r5"].notna().sum()) if "r5" in G else 0
+    return f"NOT ENOUGH DATA YET: {n} graded ideas scored so far; the verdict needs {need}+ in both the 60+ and 40-59 groups (usually 1-2 months of daily runs)."
 
 # ============================================================================ report
 
@@ -1668,7 +1818,7 @@ def premarket_run(out: str, demo: bool = False, force: bool = False):
     if not demo and not force and not (dt.time(7, 30) <= now_et.time() <= dt.time(9, 29)) :
         print(f"Pre-market check skipped: it is {now_et:%H:%M} in New York (runs 7:30-9:29am).")
         return
-    path = os.path.join(out, "latest_ideas.csv")
+    path = dpath(out, "latest_ideas.csv")
     if not os.path.exists(path):
         sys.exit("No ideas yet: run the full report first.")
     df = pd.read_csv(path)
@@ -1712,7 +1862,7 @@ def premarket_run(out: str, demo: bool = False, force: bool = False):
     h = [f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
          f"<title>Before the open</title><style>{CSS}</style></head><body>"
          f"<h1>Before the US open</h1><p class='mut'>{stamp} · prices from 4:00am New York; moves on under 5% of a normal day's volume are greyed out as likely noise; the overnight session isn't in free data · "
-         f"<a href='latest_report.html'>full report</a></p>",
+         f"<a href='{'index.html' if os.path.exists(os.path.join(out, 'index.html')) else 'latest_report.html'}'>full report</a></p>",
          f"<div class='card'>{monitor_strip(mon, ['Nasdaq 100 futures', 'S&P 500 futures', 'Dow futures', 'US 10-year', 'Dollar index', 'Gold', 'WTI crude', 'Bitcoin'])}</div>",
          "<h2>Best ideas and next up</h2>", tbl(sorted(key, key=lambda z: order[z[2]])),
          "<h2>Other qualifying ideas with something to flag</h2>", tbl(other[:20]),
@@ -1721,6 +1871,722 @@ def premarket_run(out: str, demo: bool = False, force: bool = False):
     with open(os.path.join(out, "premarket.html"), "w") as f:
         f.write("".join(h))
     print(f"Pre-market check: {os.path.join(out, 'premarket.html')} ({len(rows)} ideas with pre-market trades)")
+
+
+# ============================================================================ sector rotation + setup tags
+SECTORS = [("XLK", "Technology"), ("SMH", "Semiconductors"), ("IGV", "Software"), ("XLC", "Communication"),
+           ("XLY", "Consumer discretionary"), ("XLF", "Financials"), ("XLI", "Industrials"), ("XLE", "Energy"),
+           ("XLV", "Health care"), ("XLB", "Materials"), ("XLP", "Consumer staples"), ("XLU", "Utilities"),
+           ("XLRE", "Real estate"), ("IWM", "Small caps")]
+YF_SECTOR_ETF = {"Technology": "XLK", "Financial Services": "XLF", "Energy": "XLE", "Healthcare": "XLV",
+                 "Industrials": "XLI", "Consumer Cyclical": "XLY", "Consumer Defensive": "XLP", "Utilities": "XLU",
+                 "Basic Materials": "XLB", "Real Estate": "XLRE", "Communication Services": "XLC"}
+SECTOR_STATE: dict = {}          # etf -> quadrant, filled each run
+QUADRANT_TEXT = {"Leading": "beating SPY over 3 months and still gaining", "Improving": "behind over 3 months but gaining in the last month",
+                 "Weakening": "ahead over 3 months but slipping in the last month", "Lagging": "behind and still losing ground"}
+
+def sector_tickers() -> list[str]:
+    return [e for e, _ in SECTORS] + ["SPY", "QQQ"]
+
+def _close(prices, t):
+    d = prices.get(t)
+    if d is None: return None
+    c = d["Close"].astype(float); c = c[~c.index.duplicated()]
+    c.index = pd.to_datetime(c.index).tz_localize(None).normalize()
+    return c
+
+def build_sectors(prices: dict) -> pd.DataFrame:
+    spy, qqq = _close(prices, "SPY"), _close(prices, "QQQ")
+    if spy is None: return pd.DataFrame()
+    ret = lambda x, n: float(x.iloc[-1] / x.iloc[-1 - n] - 1) if x is not None and len(x) > n else np.nan
+    rows = []
+    for etf, name in SECTORS:
+        c = _close(prices, etf)
+        if c is None or len(c) < 210: continue
+        sp = spy.reindex(c.index).ffill()
+        r1, r3 = ret(c, 21), ret(c, 63)
+        rs1, rs3 = r1 - ret(spy, 21), r3 - ret(spy, 63)
+        rs3q = r3 - ret(qqq, 63) if qqq is not None else np.nan
+        quad = ("Leading" if rs1 > 0 else "Weakening") if rs3 > 0 else ("Improving" if rs1 > 0 else "Lagging")
+        rsl = (c / sp).dropna().iloc[-126:]
+        rows.append({"etf": etf, "sector": name, "r1": r1, "r3": r3, "rs1": rs1, "rs3": rs3, "rs3_qqq": rs3q,
+                     "a50": bool(c.iloc[-1] > c.rolling(50).mean().iloc[-1]), "a200": bool(c.iloc[-1] > c.rolling(200).mean().iloc[-1]),
+                     "quadrant": quad, "spark": [float(x) for x in rsl.values]})
+    S = pd.DataFrame(rows)
+    if S.empty: return S
+    S["o"] = S.quadrant.map({"Leading": 0, "Improving": 1, "Weakening": 2, "Lagging": 3})
+    S = S.sort_values(["o", "rs3"], ascending=[True, False]).drop(columns="o").reset_index(drop=True)
+    SECTOR_STATE.clear(); SECTOR_STATE.update(dict(zip(S.etf, S.quadrant)))
+    return S
+
+def sector_evidence(f: dict, d_hint: int = 0) -> list[dict]:
+    """Half-weight fact: the stock's sector ETF leading (+) or lagging (-) the S&P 500."""
+    etf = YF_SECTOR_ETF.get(f.get("sector") or "")
+    q = SECTOR_STATE.get(etf)
+    if q not in ("Leading", "Lagging"): return []
+    return [ev(f"Sector: {etf} {'leading' if q == 'Leading' else 'lagging'} the S&P 500", q, 1 if q == "Leading" else -1, w=0.5)]
+
+def sectors_html(S: pd.DataFrame) -> str:
+    if S is None or S.empty: return ""
+    col = {"Leading": "#3ecf8e", "Improving": "#7fb0ff", "Weakening": "#f5c451", "Lagging": "#ff6b6b"}
+    rows = "".join(
+        f"<tr><td><b>{esc(r.sector)}</b> <span class='mut'>{r.etf}</span><br><span style='color:{col[r.quadrant]};font-size:12px'>{r.quadrant}</span></td>"
+        f"<td class='hide-m'>{theme_spark(r.spark)}</td>"
+        f"<td class='n'>{pct(r.rs1, 1)}</td><td class='n'>{pct(r.rs3, 1)}</td><td class='n hide-m'>{pct(r.rs3_qqq, 1)}</td>"
+        f"<td class='mut hide-m'>{'above' if r.a50 else 'below'} 50d · {'above' if r.a200 else 'below'} 200d</td></tr>" for _, r in S.iterrows())
+    return ("<h3>Sector rotation</h3><p class='mut'>Sector ETFs against the S&amp;P 500 (SPY). Leading = ahead over 3 months and still gaining; "
+            "Improving = behind but gaining this month (often where new leadership starts). Stocks in a Leading sector get a half-weight "
+            "fact for; Lagging, a half-weight fact against.</p><div class='card' style='padding:6px 10px'><table class='mon' style='width:100%'>"
+            "<tr><th></th><th class='hide-m'>Relative strength, 6m</th><th class='n'>vs SPY 1m</th><th class='n'>vs SPY 3m</th>"
+            "<th class='n hide-m'>vs QQQ 3m</th><th class='hide-m'>Trend</th></tr>" + rows + "</table></div>")
+
+# --- setup tags: entry quality, shown on ideas and logged for the scorecard (they don't change the score)
+TAGS = {
+    "held_up": ("Held up", "Made a higher low while the S&P 500 made a lower low"),
+    "ema_cross": ("8/21 cross", "8-day EMA crossed the 21-day EMA in the idea's direction in the last 10 days"),
+    "tight": ("Tightening", "Daily ranges over the last 10 days are well below their 50-day norm"),
+    "dry_up": ("Sellers drying up", "Volume on days against the idea is below average over the last 10 days"),
+    "ma200": ("200-day setup", "Pulling back into the 200-day average from the right side, or just reclaimed it"),
+}
+
+def setup_tags(d: pd.DataFrame, spy: pd.DataFrame | None, direction: int) -> list[str]:
+    tags = []
+    try:
+        c, h, l = d["Close"].astype(float), d["High"].astype(float), d["Low"].astype(float)
+        if len(c) < 210: return tags
+        sd = direction
+        if spy is not None and len(spy) > 50:
+            s_l = spy["Low"].astype(float) if sd > 0 else spy["High"].astype(float)
+            x = l if sd > 0 else h
+            sp_recent, sp_prior = (s_l.iloc[-15:].min(), s_l.iloc[-45:-15].min()) if sd > 0 else (s_l.iloc[-15:].max(), s_l.iloc[-45:-15].max())
+            x_recent, x_prior = (x.iloc[-15:].min(), x.iloc[-45:-15].min()) if sd > 0 else (x.iloc[-15:].max(), x.iloc[-45:-15].max())
+            if (sd > 0 and sp_recent < sp_prior and x_recent > x_prior) or (sd < 0 and sp_recent > sp_prior and x_recent < x_prior):
+                tags.append("held_up")
+        e8, e21 = c.ewm(span=8, adjust=False).mean(), c.ewm(span=21, adjust=False).mean()
+        rel = (e8 - e21) * sd
+        if rel.iloc[-1] > 0 and (rel.iloc[-11:-1] <= 0).any():
+            tags.append("ema_cross")
+        tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
+        if tr.iloc[-10:].mean() < 0.7 * tr.iloc[-60:-10].mean():
+            tags.append("tight")
+        if "Volume" in d and d["Volume"].iloc[-60:].notna().all() and d["Volume"].iloc[-60:].sum() > 0:
+            v = d["Volume"].astype(float); chg = c.diff()
+            against = (chg * sd) < 0
+            v10 = v.iloc[-10:][against.iloc[-10:]]
+            if len(v10) >= 2 and v10.mean() < 0.8 * v.iloc[-60:-10].mean():
+                tags.append("dry_up")
+        m200 = c.rolling(200).mean()
+        gap = (c / m200 - 1) * sd
+        reclaimed = gap.iloc[-1] > 0 and (gap.iloc[-11:-1] <= 0).any()
+        pulled_back = 0 <= gap.iloc[-1] <= 0.03 and gap.iloc[-30:-5].max() > 0.06
+        if reclaimed or pulled_back:
+            tags.append("ma200")
+    except Exception:
+        pass
+    return tags
+
+def tag_chips(tags) -> str:
+    if not isinstance(tags, str) or not tags: return ""
+    return "".join(f"<span class='tag' title='{esc(TAGS[k][1])}'>{TAGS[k][0]}</span>" for k in tags.split("|") if k in TAGS)
+
+
+# ============================================================================ theme radar (bottom-up industry breadth)
+# Groups every liquid stock by its SEC industry code and looks for industries where SEVERAL stocks newly show strength:
+#   tiers   Lead = 9-day EMA > 21 > 50 · Lag = 9 < 21 < 50 · Mediocre = anything else
+#   scans   Potent = up 4%+ in a day on $20m+ traded · Leader = top 5% by 1-month return
+#   signal  3+ stocks (and 25%+ of the industry) upgraded to Lead in the last 5 days or newly hit the potent scan
+#           (last 3 days, none in the 20 before), while the industry was NOT already leading 10 days ago.
+RADAR = {"min_members": 4, "min_new": 3, "min_share": 0.25, "potent_move": 0.04, "potent_dv": 20e6,
+         "was_leading": 0.5, "leader_pct": 0.95, "max_sic_fetch": 800}
+
+def load_sic(tickers: list[str], data_dir: str) -> dict:
+    """{ticker: industry} from SEC company submissions (cached forever; industry codes rarely change)."""
+    path = os.path.join(data_dir, "sic_cache.json")
+    try:
+        cache = json.load(open(path))
+    except Exception:
+        cache = {}
+    todo = [t for t in tickers if t not in cache and not t.endswith(".HK")][: RADAR["max_sic_fetch"]]
+    if todo:
+        try:
+            cik = sec_cik_map()
+        except Exception:
+            cik = {}
+        print(f"  industry codes: fetching {len(todo)} new from the SEC (cached after this) ...")
+        for n, t in enumerate(todo, 1):
+            c = cik.get(t.upper()) or cik.get(t.upper().replace("-", "."))
+            if not c:
+                cache[t] = ""; continue
+            try:
+                js = _get_json(f"https://data.sec.gov/submissions/CIK{c:010d}.json", {"User-Agent": SEC_UA})
+                cache[t] = (js.get("sicDescription") or "").strip().title()
+            except Exception:
+                pass
+            time.sleep(0.12)
+            if n % 200 == 0:
+                print(f"    {n}/{len(todo)}")
+        os.makedirs(data_dir, exist_ok=True)
+        json.dump(cache, open(path, "w"))
+    return {t: cache.get(t, "") for t in tickers}
+
+def ema_tier(c: pd.Series) -> pd.Series:
+    e9, e21, e50 = (c.ewm(span=n, adjust=False).mean() for n in (9, 21, 50))
+    return pd.Series(np.where((e9 > e21) & (e21 > e50), 2, np.where((e9 < e21) & (e21 < e50), 0, 1)), index=c.index)
+
+def build_radar(prices: dict, tickers: list[str], industry: dict, names: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Returns (industries, stocks)."""
+    rows = []
+    for t in tickers:
+        d = prices.get(t)
+        if d is None or len(d) < 60: continue
+        c = d["Close"].astype(float)
+        tier = ema_tier(c)
+        r1d = c.pct_change()
+        dv = c * d["Volume"].astype(float) if "Volume" in d else pd.Series(np.inf, index=c.index)
+        potent = (r1d >= RADAR["potent_move"]) & (dv >= RADAR["potent_dv"])
+        rows.append({"ticker": t, "name": names.get(t, t), "industry": industry.get(t) or "",
+                     "tier": int(tier.iloc[-1]), "tier_5d": int(tier.iloc[-6]), "tier_10d": int(tier.iloc[-11]),
+                     "potent_new": bool(potent.iloc[-3:].any() and not potent.iloc[-23:-3].any()),
+                     "r1d": float(r1d.iloc[-1]), "r21": float(c.iloc[-1] / c.iloc[-22] - 1) if len(c) > 22 else np.nan})
+    S = pd.DataFrame(rows)
+    if S.empty: return pd.DataFrame(), S
+    S["upgrade"] = (S.tier == 2) & (S.tier_5d < 2)
+    S["leader"] = S.r21 >= S.r21.quantile(RADAR["leader_pct"])
+    out = []
+    for ind, g in S[S.industry != ""].groupby("industry"):
+        if len(g) < RADAR["min_members"]: continue
+        new = g[g.upgrade | g.potent_new]
+        lead_now, lead_10 = float((g.tier == 2).mean()), float((g.tier_10d == 2).mean())
+        heating = len(new) >= RADAR["min_new"] and len(new) / len(g) >= RADAR["min_share"] and lead_10 < RADAR["was_leading"]
+        out.append({"industry": ind, "members": len(g), "new": len(new), "lead_now": lead_now, "lead_10d": lead_10,
+                    "heating": heating, "names": " ".join(new.sort_values("r21", ascending=False).ticker.head(8)),
+                    "leaders": " ".join(g[g.leader].sort_values("r21", ascending=False).ticker.head(5)),
+                    "r21_med": float(g.r21.median())})
+    I = pd.DataFrame(out)
+    if not I.empty:
+        I["shift"] = I.lead_now - I.lead_10d
+        I = I.sort_values(["heating", "new", "shift"], ascending=[False, False, False]).reset_index(drop=True)
+    return I, S
+
+def radar_html(I: pd.DataFrame, S: pd.DataFrame, links: set) -> str:
+    if I is None or I.empty: return ""
+    lk = lambda t: f"<a href='#{anchor(t)}'>{esc(t)}</a>" if t in links else esc(t)
+    hot = I[I.heating]
+    top = hot if not hot.empty else I.head(5)
+    rows = "".join(
+        f"<tr><td><b>{esc(r.industry)}</b><br><span class='mut'>{r.members} liquid stocks</span>"
+        + (" <span class='badge EMERGING'>HEATING UP</span>" if r.heating else "") + "</td>"
+        f"<td class='n'>{r.lead_10d:.0%} → <b>{r.lead_now:.0%}</b><br><span class='mut'>in Lead tier</span></td>"
+        f"<td>{' '.join(lk(t) for t in r.names.split()) or '–'}<br><span class='mut'>{r.new} new: upgraded to Lead or hit the potent scan</span></td>"
+        f"<td class='mut hide-m'>{' '.join(lk(t) for t in r.leaders.split()) or '–'}</td></tr>" for _, r in top.iterrows())
+    head = ("<h3>Radar: industries heating up</h3><p class='mut'>Bottom-up: every liquid stock grouped by SEC industry. "
+            "An industry heats up when 3+ of its stocks (and a quarter of the group) newly turn strong at once: "
+            "upgraded to the Lead tier (9-day EMA &gt; 21 &gt; 50) in the last 5 days, or up 4%+ on $20m+ traded for the first time in 3 weeks, "
+            "while the group wasn't already leading. Watch these for pullback entries.</p>")
+    note = "" if not hot.empty else "<p class='mut'>No industry is newly heating up today. Biggest movers in breadth:</p>"
+    lead = S[S.leader].sort_values("r21", ascending=False).head(15)
+    leaders = ("<details class='fold'><summary>Leader scan: biggest 1-month movers</summary><table class='stack'>"
+               + "".join(f"<tr><td>{lk(r.ticker)} <span class='mut'>{esc(str(r['name'])[:28])}</span></td><td class='mut'>{esc(r.industry) or '–'}</td>"
+                         f"<td class='n'>{pct(r.r21, 0)}</td><td class='mut'>{['Lag', 'Mediocre', 'Lead'][r.tier]}</td></tr>" for _, r in lead.iterrows())
+               + "</table></details>") if len(lead) else ""
+    return (head + note + "<div class='tw'><table class='stack'><tr class='hd'><th>Industry</th><th>Breadth (10 days ago → now)</th>"
+            "<th>Stocks newly strong</th><th class='hide-m'>Leaders (1 month)</th></tr>" + rows + "</table></div>" + leaders)
+
+
+# ============================================================================ recent IPOs
+# Too young for the 200-day average, so they can't be ideas yet. Timing uses the IPO range instead:
+#   BREAKOUT = above the first-week high (and above the 50-day once it exists) · BASING = between the first-day open and
+#   the first-week high · BROKEN = more than 2% below the first-day open (the deal is under water).
+def build_ipos(prices: dict, tickers: list[str], names: dict, industry: dict | None = None) -> pd.DataFrame:
+    rows = []
+    for t in tickers:
+        d = prices.get(t)
+        if d is None or len(d) < 5: continue
+        c = float(d["Close"].iloc[-1]); o0 = float(d["Open"].iloc[0]) or float(d["Close"].iloc[0])
+        wk_hi = float(d["High"].iloc[:5].max())
+        ma50 = float(d["Close"].rolling(50).mean().iloc[-1]) if len(d) >= 50 else None
+        if c > wk_hi and (ma50 is None or c > ma50): st = "BREAKOUT"
+        elif c < 0.98 * o0: st = "BROKEN"
+        else: st = "BASING"
+        rows.append({"ticker": t, "name": names.get(t, t), "industry": (industry or {}).get(t, ""),
+                     "listed": pd.Timestamp(d.index[0]).date(), "days": len(d), "price": c, "first_open": o0, "week1_high": wk_hi,
+                     "since_first_close": c / float(d["Close"].iloc[0]) - 1, "to_week1_high": wk_hi / c - 1,
+                     "above_50d": None if ma50 is None else c > ma50, "state": st, "dv": dollar_volume(d, min(20, len(d)))})
+    T = pd.DataFrame(rows)
+    if T.empty: return T
+    T["o"] = T.state.map({"BREAKOUT": 0, "BASING": 1, "BROKEN": 2})
+    return T.sort_values(["o", "dv"], ascending=[True, False]).drop(columns="o").reset_index(drop=True)
+
+def ipos_html(T: pd.DataFrame) -> str:
+    if T is None or T.empty: return ""
+    col = {"BREAKOUT": "#3ecf8e", "BASING": "#9aa0aa", "BROKEN": "#ff6b6b"}
+    rows = "".join(
+        f"<tr><td><b>{esc(str(r['name'])[:30])}</b> <span class='mut'>{r.ticker}</span><br><span class='mut'>{esc(r.industry) or ''} listed {r.listed:%d %b %Y} · {r.days} days</span></td>"
+        f"<td style='color:{col[r.state]}'>{r.state}</td><td class='n'>{fmt_price(r.price)}<br><span class='mut'>{pct(r.since_first_close, 0)} since first close</span></td>"
+        f"<td class='mut'>first-day open {fmt_price(r.first_open)} · week-1 high {fmt_price(r.week1_high)}"
+        + (f" · {'above' if r.above_50d else 'below'} 50-day" if r.above_50d is not None else "") + "</td></tr>" for _, r in T.head(25).iterrows())
+    return (f"<details class='fold'><summary>Recent IPOs · {len(T)} liquid listings under 10 months old</summary>"
+            "<p class='mut'>Too young for the 200-day average, so they can't become ideas yet (they join the main scan after about 210 trading days). "
+            "Timing here uses the IPO range: BREAKOUT = above the first-week high (and the 50-day once it exists), BASING = in the range, "
+            "BROKEN = below the first-day open.</p><table class='stack'><tr class='hd'><th>Listing</th><th>State</th><th>Price</th><th>Range</th></tr>"
+            + rows + "</table></details>")
+
+
+# ============================================================================ output layout
+# out/                index.html (with --site) or latest_report.html · premarket.html · check_latest.html
+# out/history/        dated reports and idea CSVs, per-trade checks
+# out/data/           memory between runs, caches, spreadsheets, TradingView files, run log
+def dpath(out: str, name: str) -> str:
+    os.makedirs(os.path.join(out, "data"), exist_ok=True)
+    return os.path.join(out, "data", name)
+
+def hpath(out: str, name: str) -> str:
+    os.makedirs(os.path.join(out, "history"), exist_ok=True)
+    return os.path.join(out, "history", name)
+
+def migrate_layout(out: str):
+    """One-off: move files from the old flat layout into data/ and history/."""
+    import glob, shutil
+    if not os.path.isdir(out): return
+    moved = 0
+    for f in os.listdir(out):
+        src = os.path.join(out, f)
+        if not os.path.isfile(src): continue
+        if (f.startswith("trade_ideas_") and f.endswith(".html")) or (f.startswith("ideas_") and f.endswith(".csv")) \
+                or (f.startswith("check_") and f.endswith(".html") and f != "check_latest.html"):
+            dst = hpath(out, f)
+        elif f in ("latest_ideas.csv", "idea_log.csv", "themes.csv", "crypto_coins.csv", "crypto_oi.csv", "crypto_sectors.csv",
+                   "markets.csv", "options_plan.csv", "regime.json", "tradingview_alerts.csv", "tradingview_watchlist.txt",
+                   "form4_cache.json", "us_listings.json", "last_run.log"):
+            dst = dpath(out, f)
+        elif f == "latest_themes.csv":                      # duplicate of themes.csv
+            if not os.path.exists(dpath(out, "themes.csv")): shutil.move(src, dpath(out, "themes.csv"))
+            else: os.remove(src)
+            moved += 1; continue
+        elif f == "latest_report.html" and os.path.exists(os.path.join(out, "index.html")):
+            os.remove(src); moved += 1; continue           # index.html is the same page
+        else:
+            continue
+        if os.path.exists(dst):
+            if f == "last_run.log":                       # the current run is writing the new one: keep it
+                os.remove(src); moved += 1; continue
+            os.remove(dst)
+        shutil.move(src, dst); moved += 1
+    if moved:
+        print(f"  tidied the output folder: {moved} files moved into data/ and history/")
+
+
+# ============================================================================ liquidity regime v2 (graded) + backtest
+# Every input is a CHANGE (direction of liquidity), scored -1..+1 by how big the move is versus its own past
+# (tanh of the move divided by its 3-year standard deviation), using only data published by each date.
+# The engine uses v2 only if the weekly backtest since 2006 shows it separates good and bad markets better than v1.
+REGIME_MODEL = os.environ.get("REGIME_MODEL", "auto")      # auto | v1 | v2
+REGIME_V2_ON = 0.25                                         # v2 label: ON >= +0.25, OFF <= -0.25
+# publication lag in weeks after the observation date (so the backtest never peeks)
+PUB_LAG = {"cpi": 7, "m2": 9, "boj_assets": 6, "ecb_assets": 1, "nfci": 1}
+V2_INPUTS = [
+    ("fed", "Fed direction (6-month change in Fed funds)", "Cuts or a pause = easier money"),
+    ("priced", "Fed pricing (2-year yield minus Fed funds)", "Market expecting cuts = easing ahead; hikes priced = tightening ahead"),
+    ("real10", "Real 10-year yield, 3-month change", "Falling real yields loosen conditions for every asset"),
+    ("netliq", "US net liquidity, 13-week change (Fed assets − TGA − RRP)", "Dollars actually reaching markets"),
+    ("global", "Global central banks (ECB + Bank of Japan balance sheets, 3 months)", "Liquidity is global, not just the Fed"),
+    ("credit", "High-yield credit spread, 3-month change", "Credit markets confirm or deny the Fed"),
+    ("nfci", "Financial conditions (Chicago Fed NFCI, 105 indicators), 3-month change", "Broad funding, credit and leverage conditions"),
+    ("funding", "Funding stress (SOFR minus interest on reserves vs its norm)", "Money-market strain shows up here first"),
+    ("dollar", "Dollar index, 3-month change", "A rising dollar tightens liquidity worldwide"),
+    ("m2", "M2 money supply growth, 6-month change in y/y growth", "Broad money: slow, but on the big-picture dashboard"),
+]
+
+def _wk(s: pd.Series | None, key: str = "") -> pd.Series | None:
+    """Weekly (Friday) series, forward-filled, shifted by its publication lag."""
+    if s is None or len(s.dropna()) == 0: return None
+    s = s.dropna().copy(); s.index = pd.to_datetime(s.index).tz_localize(None) if getattr(s.index, "tz", None) else pd.to_datetime(s.index)
+    w = s.resample("W-FRI").last().ffill()
+    lag = PUB_LAG.get(key, 0)
+    return w.shift(lag) if lag else w
+
+def regime_panel(m: dict) -> pd.DataFrame:
+    """Weekly point-in-time panel: raw inputs, v1 votes and score, v2 graded values and score."""
+    W = {k: _wk(m.get(k), k) for k in ("fed_funds", "ust2y", "ust10y", "real10y", "cpi", "fed_assets", "tga", "rrp",
+                                       "ecb_assets", "boj_assets", "hy_spread", "nfci", "sofr", "iorb", "ioer", "m2", "dxy")}
+    ff = W["fed_funds"]
+    if ff is None: return pd.DataFrame()
+    idx = ff.index
+    al = lambda k: W[k].reindex(idx).ffill() if W.get(k) is not None else pd.Series(np.nan, index=idx)
+    F, y2, y10, r10, cpi = al("fed_funds"), al("ust2y"), al("ust10y"), al("real10y"), al("cpi")
+    P = pd.DataFrame(index=idx)
+    infl = cpi.pct_change(52) * 100 if cpi.notna().any() else pd.Series(np.nan, index=idx)
+    bn = lambda x: x / 1000 if x.dropna().median() > 50_000 else x
+    fa, tg, rr = al("fed_assets"), al("tga"), al("rrp")
+    rr = rr.fillna(0.0)                                     # RRP data starts 2013; before that it was ~0
+    netliq = bn(fa) - bn(tg) - bn(rr) if fa.notna().any() and tg.notna().any() else pd.Series(np.nan, index=idx)
+    glob = pd.concat([al(k).pct_change(13) for k in ("ecb_assets", "boj_assets")], axis=1).mean(axis=1)
+    hy = al("hy_spread")
+    on_rate = al("iorb").combine_first(al("ioer"))
+    fund = (al("sofr") - on_rate).rolling(4, min_periods=2).mean()
+    m2 = al("m2"); m2g = m2.pct_change(52) * 100 if m2.notna().any() else pd.Series(np.nan, index=idx)
+    dxy = al("dxy")
+    raw = {
+        "fed": -(F - F.shift(26)),
+        "priced": -(y2 - F),
+        "real10": -(r10 - r10.shift(13)),
+        "netliq": (netliq - netliq.shift(13)) / netliq.abs().shift(13),
+        "global": glob,
+        "credit": -(hy - hy.shift(13)),
+        "nfci": -(al("nfci") - al("nfci").shift(13)),
+        "funding": -(fund - fund.rolling(52, min_periods=20).median()),
+        "dollar": -(dxy / dxy.shift(13) - 1),
+        "m2": m2g - m2g.shift(26),
+    }
+    for k, x in raw.items():
+        P[f"raw_{k}"] = x
+        sd = x.rolling(156, min_periods=52).std()
+        P[f"g_{k}"] = np.tanh(x / sd.replace(0, np.nan))
+    gcols = [f"g_{k}" for k, _, _ in V2_INPUTS]
+    P["v2"] = P[gcols].mean(axis=1, skipna=True)
+    P["v2_n"] = P[gcols].notna().sum(axis=1)
+    # v1, same rules as macro_regime (binary votes), for history and the backtest
+    v1 = pd.DataFrame({
+        "fed": np.where((F - F.shift(26)) <= 0, 1, -1),
+        "curve": np.where((y10 - F) > 0, 1, -1),
+        "real": np.where((F - infl) < 2, 1, -1),
+        "netliq": np.sign(netliq - netliq.shift(13)),
+        "global": np.where(glob > 0.005, 1, np.where(glob < -0.005, -1, 0)),
+        "credit": np.where((hy - hy.shift(13)) > 0.05, -1, np.where((hy - hy.shift(13)) < -0.05, 1, 0)),
+    }, index=idx).astype(float)
+    v1[infl.isna().values] = v1[infl.isna().values].assign(real=np.nan)
+    P["v1"] = v1.replace(0, np.nan).mean(axis=1, skipna=True).fillna(0.0)
+    P["v1_label"] = np.where(P.v1 >= 0.4, "ON", np.where(P.v1 <= -0.4, "OFF", "NEUTRAL"))
+    P["v2_label"] = np.where(P.v2 >= REGIME_V2_ON, "ON", np.where(P.v2 <= -REGIME_V2_ON, "OFF", "NEUTRAL"))
+    return P
+
+def v2_regime(m: dict, base: dict) -> dict:
+    """Today's v2 regime in the same shape as macro_regime (conditions carry graded votes -1..+1)."""
+    P = regime_panel(m)
+    if P.empty or P["v2_n"].iloc[-1] < 5:
+        return {}
+    last_ = P.iloc[-1]
+    fmt = {"fed": lambda x: f"{-x:+.2f}pp", "priced": lambda x: f"{-x:+.2f}pp", "real10": lambda x: f"{-x:+.2f}pp",
+           "netliq": lambda x: f"{x:+.1%}", "global": lambda x: f"{x:+.1%}", "credit": lambda x: f"{-x:+.2f}pp",
+           "nfci": lambda x: f"{-x:+.2f}", "funding": lambda x: f"{-x * 100:+.0f}bp vs norm", "dollar": lambda x: f"{-x:+.1%}",
+           "m2": lambda x: f"{x:+.1f}pp"}
+    conds = []
+    for k, lab, expl in V2_INPUTS:
+        g, x = last_.get(f"g_{k}"), last_.get(f"raw_{k}")
+        if pd.isna(g) or pd.isna(x):
+            conds.append((k, lab, "n/a", 0.0, expl)); continue
+        conds.append((k, lab, fmt[k](x), float(g), expl))
+    score = float(last_.v2)
+    hist = P["v2"].dropna().iloc[-26:]
+    out = dict(base)
+    out.update(score=score, label=str(last_.v2_label), conditions=conds, model="v2",
+               history=[float(x) for x in hist.values], history_v1=[float(x) for x in P["v1"].iloc[-26:].values],
+               trend=float(score - P["v2"].dropna().iloc[-5]) if len(P["v2"].dropna()) > 5 else None)
+    return out
+
+def regime_backtest(m: dict, px: dict) -> dict:
+    """Weekly since 2006: forward 1-month and 3-month returns of SPY / QQQ / BTC by regime, for v1 and v2."""
+    P = regime_panel(m)
+    if P.empty: return {}
+    P = P[P.index >= "2006-01-01"]
+    res = {"start": str(P.index[0].date()) if len(P) else None,
+           "end": str(min(P.index[-1].date(), dt.date.today())) if len(P) else None, "models": {}}
+    rets = {}
+    for t in ("SPY", "QQQ", "BTC-USD"):
+        d = px.get(t)
+        if d is None: continue
+        c = d["Close"].copy(); c.index = pd.to_datetime(c.index).tz_localize(None) if getattr(c.index, "tz", None) else pd.to_datetime(c.index)
+        w = c.resample("W-FRI").last().ffill().reindex(P.index).ffill()
+        rets[t] = {4: w.shift(-4) / w - 1, 13: w.shift(-13) / w - 1}
+    for mdl in ("v1", "v2"):
+        sc, lab = P[mdl], P[f"{mdl}_label"]
+        out = {"by_label": {}, "ic": {}}
+        for t, R_ in rets.items():
+            f13 = R_[13]; ok = sc.notna() & f13.notna()
+            if ok.sum() > 50:
+                out["ic"][t] = float(sc[ok].rank().corr(f13[ok].rank()))
+            for L in ("ON", "NEUTRAL", "OFF"):
+                msk = (lab == L) & f13.notna()
+                if msk.sum() == 0: continue
+                out["by_label"].setdefault(L, {})[t] = {"weeks": int(msk.sum()), "fwd1m": float(R_[4][msk].mean()),
+                                                         "fwd3m": float(f13[msk].mean()), "up3m": float((f13[msk] > 0).mean())}
+        out["share"] = {L: float((lab == L).mean()) for L in ("ON", "NEUTRAL", "OFF")}
+        res["models"][mdl] = out
+    def quality(mdl):
+        o = res["models"].get(mdl, {}); ic = [o.get("ic", {}).get(t) for t in ("SPY", "QQQ") if o.get("ic", {}).get(t) is not None]
+        bl = o.get("by_label", {}); sp = None
+        if "ON" in bl and "OFF" in bl and "SPY" in bl["ON"] and "SPY" in bl["OFF"]:
+            sp = bl["ON"]["SPY"]["fwd3m"] - bl["OFF"]["SPY"]["fwd3m"]
+        return (float(np.mean(ic)) if ic else None), sp
+    (ic1, sp1), (ic2, sp2) = quality("v1"), quality("v2")
+    f_ = lambda x: "n/a" if x is None else f"{x:+.2f}"
+    better = (ic2 is not None and ic2 > 0.02 and (ic1 is None or ic2 > ic1 + 0.02) and (sp2 is None or sp2 > 0))
+    res["winner"] = "v2" if better else "v1"
+    if better:
+        res["why"] = f"v2 ranks the next 3 months' returns better: rank correlation {f_(ic2)} vs {f_(ic1)} for v1"
+    elif ic2 is not None and ic2 <= 0.02 and (ic1 is None or ic1 <= 0.02):
+        res["why"] = (f"neither model has predicted the next 3 months well (rank correlation v1 {f_(ic1)}, v2 {f_(ic2)}); "
+                      "keeping v1 and treating the regime as context, not a timing signal")
+    else:
+        res["why"] = f"v2 doesn't beat v1 by enough (rank correlation {f_(ic2)} vs {f_(ic1)}); keeping v1"
+    res["ic"] = {"v1": ic1, "v2": ic2}
+    res["computed"] = str(dt.date.today())
+    return res
+
+def regime_backtest_html(B: dict, active: str) -> str:
+    if not B or not B.get("models"): return "<p class='mut'>Backtest not run yet: it runs on GitHub once a week.</p>"
+    def tbl(mdl):
+        o = B["models"].get(mdl, {}); bl = o.get("by_label", {})
+        rows = ""
+        for L in ("ON", "NEUTRAL", "OFF"):
+            if L not in bl: continue
+            cells = ""
+            for t in ("SPY", "QQQ", "BTC-USD"):
+                x = bl[L].get(t)
+                cells += (f"<td class='n'>{x['fwd3m']:+.1%}<br><span class='mut'>{x['up3m']:.0%} up</span></td>" if x else "<td class='n mut'>–</td>")
+            rows += f"<tr><td><span class='big {L}' style='font-size:13px'>{L}</span><br><span class='mut'>{o.get('share', {}).get(L, 0):.0%} of weeks</span></td>{cells}</tr>"
+        ic = o.get("ic", {})
+        return (f"<h4 style='margin:10px 0 4px'>{mdl}{' (in use)' if mdl == active else ''} · rank correlation with next 3 months: "
+                + " · ".join(f"{k} {v:+.2f}" for k, v in ic.items()) + "</h4><table class='mon'><tr><th></th><th class='n'>S&amp;P 500</th>"
+                "<th class='n'>Nasdaq 100</th><th class='n'>Bitcoin</th></tr>" + rows + "</table>")
+    return (f"<details class='fold'><summary>Has the regime worked? Backtest {B.get('start')} to {B.get('end')}</summary>"
+            "<p class='mut'>Every week since 2006, the regime is rebuilt using only data published by then (e.g. CPI ~6 weeks late), and "
+            "the next 3 months' average return is measured by regime. A useful regime shows ON clearly above OFF. "
+            f"<b>{esc(B.get('why', ''))}.</b> Caveats: NFCI is revised after publication, and averages hide drawdowns.</p>"
+            + tbl("v1") + tbl("v2") + "</details>")
+
+def regime_history_svg(hist: list, w: int = 260, h: int = 46) -> str:
+    if not hist or len(hist) < 3: return ""
+    lo, hi = -1.0, 1.0
+    y = lambda v: 3 + (h - 6) * (1 - (max(min(v, hi), lo) - lo) / (hi - lo))
+    pts = " ".join(f"{3 + (w - 6) * i / (len(hist) - 1):.1f},{y(v):.1f}" for i, v in enumerate(hist))
+    return (f"<svg viewBox='0 0 {w} {h}' width='{w}' height='{h}' aria-label='regime score, last 6 months'>"
+            f"<line x1='0' x2='{w}' y1='{y(0):.1f}' y2='{y(0):.1f}' stroke='#3a3f4b' stroke-dasharray='3 3'/>"
+            f"<polyline points='{pts}' fill='none' stroke='#7fb0ff' stroke-width='1.6'/></svg>")
+
+
+
+# ============================================================================ my positions (private)
+# Source: GitHub secret POSITIONS (CSV text) or a local positions.csv (never committed).
+# Columns: ticker,side,entry_date,entry_price,size,stop,note   (entry_price, size, stop, note optional;
+#          size = number of shares/units, or an amount like $10000)
+# On GitHub the section is encrypted in the page with POSITIONS_PASSWORD (PBKDF2 + AES-GCM) and unlocked in your browser.
+def load_positions(path: str | None = None) -> pd.DataFrame:
+    txt = os.environ.get("POSITIONS", "").strip()
+    src = "secret"
+    if not txt:
+        fp = path or "positions.csv"
+        if not os.path.exists(fp):
+            return pd.DataFrame()
+        txt, src = open(fp).read(), "file"
+    try:
+        P = pd.read_csv(io.StringIO(txt), comment="#", skipinitialspace=True, dtype=str).fillna("")
+    except Exception:
+        print("  ! positions: couldn't read the list (check the CSV format)"); return pd.DataFrame()
+    P.columns = [c.strip().lower() for c in P.columns]
+    if "ticker" not in P or "entry_date" not in P:
+        print("  ! positions: need at least ticker and entry_date columns"); return pd.DataFrame()
+    P["ticker"] = P.ticker.str.strip().str.upper()
+    P.attrs["source"] = src
+    return P
+
+def _num_or_none(x):
+    try:
+        x = str(x).replace("$", "").replace(",", "").strip()
+        return float(x) if x else None
+    except ValueError:
+        return None
+
+def position_rows(P: pd.DataFrame, prices: dict, df: pd.DataFrame) -> list[dict]:
+    out = []
+    ideas = df.set_index("ticker") if not df.empty else pd.DataFrame()
+    for _, p in P.iterrows():
+        t = p.ticker; d_ = prices.get(t)
+        side = -1 if str(p.get("side", "long")).strip().lower().startswith("s") else 1
+        row = {"ticker": t, "side": "LONG" if side > 0 else "SHORT", "note": p.get("note", "")}
+        try:
+            ed = pd.Timestamp(p.entry_date).normalize()
+        except Exception:
+            row["status"] = "bad entry_date"; out.append(row); continue
+        if d_ is None or d_.empty:
+            row["status"] = "no price data"; out.append(row); continue
+        c = d_["Close"].astype(float); c.index = pd.to_datetime(c.index).tz_localize(None) if getattr(c.index, "tz", None) else pd.to_datetime(c.index)
+        since = c[c.index >= ed]
+        if since.empty:
+            row["status"] = "entry date after the last price"; out.append(row); continue
+        entry = _num_or_none(p.get("entry_price")) or float(since.iloc[0])
+        last_ = float(c.iloc[-1]); ret = side * (last_ / entry - 1)
+        pf = price_frame(d_); tm = timing(pf, side)
+        stop = _num_or_none(p.get("stop"))
+        if stop is None:
+            stop = float(tm["stop"]) if tm.get("stop") else entry * (1 - side * 2 * pf["atr"] / entry)
+        hit = since[(since - stop) * side < 0]
+        size = str(p.get("size", "")).strip()
+        units = (_num_or_none(size) / entry) if size.startswith("$") and _num_or_none(size) else _num_or_none(size)
+        R_ = abs(entry - stop) if abs(entry - stop) > 0 else None
+        r_mult = (side * (last_ - entry) / R_) if R_ else None
+        idea = ideas.loc[t] if (not ideas.empty and t in ideas.index) else None
+        if idea is not None:
+            same = (idea.direction == row["side"])
+            thesis = (f"{idea.direction} · conviction {idea.conviction:.0f} · {idea.state}" + ("" if same else " · OPPOSITE to your position"))
+            thesis_ok = same and bool(idea.qualifies)
+        else:
+            thesis, thesis_ok = f"not in today's ideas · price state {tm['state']}", tm["state"] not in ("CONTRADICTED",)
+        if len(hit):
+            act, lvl = f"Exit: closed beyond your stop {fmt_price(stop)} on {hit.index[0]:%d %b}", "bad"
+        elif idea is not None and idea.direction != row["side"] and bool(idea.qualifies):
+            act, lvl = "Thesis now points the other way: review / exit", "bad"
+        elif not thesis_ok:
+            act, lvl = "Thesis no longer qualifies: tighten the stop or exit", "warn"
+        elif r_mult is not None and r_mult >= 3:
+            act, lvl = f"3R reached: take partial profits, trail the stop (e.g. to {fmt_price(entry + side * 2 * R_)})", "go"
+        elif r_mult is not None and r_mult >= 2:
+            act, lvl = f"2R reached: consider partial profits; move the stop to break-even ({fmt_price(entry)})", "go"
+        else:
+            act, lvl = "Hold: thesis intact, stop not hit", "ok"
+        row.update(entry=entry, entry_date=ed.date(), last=last_, ret=ret, pnl=(units * side * (last_ - entry)) if units else None,
+                   stop=stop, to_stop=side * (last_ / stop - 1), r_mult=r_mult, days=int(np.busday_count(ed.date(), c.index[-1].date())),
+                   best=float(side * (since.max() / entry - 1)) if side > 0 else float(side * (since.min() / entry - 1)),
+                   thesis=thesis, action=act, lvl=lvl, status="ok")
+        out.append(row)
+    return out
+
+def positions_html(rows: list[dict]) -> str:
+    if not rows: return ""
+    col = {"ok": "#9aa0aa", "go": "#3ecf8e", "warn": "#f5c451", "bad": "#ff6b6b"}
+    tot = [r["pnl"] for r in rows if r.get("pnl") is not None]
+    h = ["<table class='stack'><tr class='hd'><th>Position</th><th>Since entry</th><th>Stop</th><th>Thesis today</th></tr>"]
+    for r in rows:
+        if r.get("status") != "ok":
+            h.append(f"<tr><td><b>{esc(r['ticker'])}</b></td><td class='mut' colspan='3'>{esc(r.get('status', ''))}</td></tr>"); continue
+        h.append(f"<tr><td><span class='{'L' if r['side'] == 'LONG' else 'S'}'>{r['side']}</span> <b>{esc(r['ticker'])}</b>"
+                 f"<br><span class='mut'>{fmt_price(r['entry'])} on {r['entry_date']:%d %b %Y} · {r['days']} days</span>"
+                 + (f"<br><span class='mut'>{esc(r['note'])}</span>" if r.get("note") else "") + "</td>"
+                 f"<td class='n'><b class='{'up' if r['ret'] > 0 else 'dn'}'>{r['ret']:+.1%}</b> → {fmt_price(r['last'])}"
+                 + (f"<br>{r['pnl']:+,.0f}" if r.get("pnl") is not None else "")
+                 + (f"<br><span class='mut'>{r['r_mult']:+.1f}R</span>" if r.get("r_mult") is not None else "") + "</td>"
+                 f"<td class='n'>{fmt_price(r['stop'])}<br><span class='mut'>{r['to_stop']:+.1%} away</span></td>"
+                 f"<td>{esc(r['thesis'])}<div style='color:{col[r['lvl']]}'>{esc(r['action'])}</div></td></tr>")
+    h.append("</table>")
+    if tot:
+        h.append(f"<p class='mut'>Total P&amp;L on positions with a size: <b>{sum(tot):+,.0f}</b> (price only, before costs and FX).</p>")
+    return "".join(h)
+
+POS_JS = """<script>
+async function unlockPos(){var b=document.getElementById('pos-box'),pw=document.getElementById('pos-pw').value,m=document.getElementById('pos-msg');
+ try{var u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),e=new TextEncoder();
+ var k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveKey']);
+ var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:u(b.dataset.salt),iterations:200000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);
+ var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u(b.dataset.iv)},key,u(b.dataset.ct));
+ b.innerHTML=new TextDecoder().decode(pt);try{sessionStorage.setItem('pos-pw',pw)}catch(x){}}
+ catch(err){m.textContent='Wrong password.'}}
+document.addEventListener('DOMContentLoaded',function(){try{var p=sessionStorage.getItem('pos-pw');if(p&&document.getElementById('pos-pw')){document.getElementById('pos-pw').value=p;unlockPos()}}catch(x){}});
+</script>"""
+
+def encrypt_html(html_: str, password: str) -> dict:
+    import base64, secrets
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    salt, iv = secrets.token_bytes(16), secrets.token_bytes(12)
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=200_000).derive(password.encode())
+    ct = AESGCM(key).encrypt(iv, html_.encode(), None)
+    b = lambda x: base64.b64encode(x).decode()
+    return {"salt": b(salt), "iv": b(iv), "ct": b(ct)}
+
+def positions_section(rows: list[dict], source: str) -> str:
+    """Plain for a local file; encrypted (or omitted) when the list came from the GitHub secret."""
+    if not rows: return ""
+    head = ("<h2 id='positions'>My positions</h2><p class='mut'>Your own trades checked against today's data: P&amp;L, distance to "
+            "your stop, and whether the thesis still holds. Not advice.</p>")
+    body = positions_html(rows)
+    if source == "file":
+        return head + body
+    pw = os.environ.get("POSITIONS_PASSWORD", "")
+    if not pw:
+        print("  ! positions: set the POSITIONS_PASSWORD secret - the section is left out so your holdings never appear in public")
+        return ""
+    try:
+        enc = encrypt_html(body, pw)
+    except Exception as e_:
+        print(f"  ! positions: encryption unavailable ({e_.__class__.__name__}); section left out"); return ""
+    return (head + f"<div id='pos-box' class='card' data-salt='{enc['salt']}' data-iv='{enc['iv']}' data-ct='{enc['ct']}'>"
+            "<p>🔒 Encrypted. Enter your positions password (it never leaves your browser).</p>"
+            "<input id='pos-pw' type='password' style='padding:6px;border-radius:6px;border:1px solid #343a48;background:#0f1115;color:#e6e6e6'"
+            " onkeydown=\"if(event.key==='Enter')unlockPos()\"> <button onclick='unlockPos()' style='padding:6px 12px'>Unlock</button>"
+            "<span id='pos-msg' class='no' style='margin-left:8px'></span></div>" + POS_JS)
+
+# ============================================================================ tabbed layout
+TABS = [("today", "Today"), ("markets", "Markets"), ("themes", "Themes"), ("crypto", "Crypto"), ("ideas", "All ideas"), ("score", "Scorecard")]
+TAB_OF = {"positions": "today", "changes": "today", "best": "today", "next": "today", "markets": "markets", "regime": "markets",
+          "themes": "themes", "crypto": "crypto", "all": "ideas", "moves": "ideas", "score": "score", "alerts": "score"}
+TODAY_ORDER = ["positions", "changes", "best", "next"]
+TAB_JS = """<script>
+(function(){document.documentElement.classList.add('js');
+function show(id,scroll){var t=document.getElementById('tab-'+id);if(!t)return;
+ document.querySelectorAll('section.tab').forEach(function(s){s.classList.toggle('on',s===t)});
+ document.querySelectorAll('.tabs a[data-tab]').forEach(function(a){a.classList.toggle('on',a.dataset.tab===id)});
+ if(scroll!==false)window.scrollTo(0,0);try{history.replaceState(null,'','#'+id)}catch(e){}}
+function go(hash){var el=document.getElementById(hash);if(!el)return false;var t=el.closest('section.tab');
+ if(t&&!t.classList.contains('on'))show(t.id.slice(4),false);var d=el.closest('details');while(d){d.open=true;d=d.parentElement.closest('details')}
+ setTimeout(function(){el.scrollIntoView({block:'start'});window.scrollBy(0,-56)},10);return true}
+document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;
+ if(a.dataset.tab){e.preventDefault();show(a.dataset.tab);return}
+ var h=a.getAttribute('href')||'';if(h.charAt(0)==='#'&&h.length>1){if(go(h.slice(1)))e.preventDefault()}});
+var h0=location.hash.slice(1);if(h0&&document.getElementById('tab-'+h0))show(h0,false);else if(!(h0&&go(h0)))show('today',false);
+var b=document.getElementById('totop');window.addEventListener('scroll',function(){b.style.display=window.scrollY>900?'block':'none'});
+b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});})();
+</script>"""
+
+def tabify(page: str, stamp: str = "") -> str:
+    """Rearrange the single-page report into tabs (Today first). Works without JavaScript too (shows everything)."""
+    import re
+    page = re.sub(r"(<h2 id='\w+'>)\d+ · ", r"\1", page)                       # tabs replace section numbers
+    m0 = re.search(r"<h2 id='", page)
+    if not m0: return page
+    tail_at = page.rfind("<details class='fold'><summary>Method</summary>")
+    end_at = page.rfind("</div></body></html>")
+    head, body = page[:m0.start()], page[m0.start():(tail_at if tail_at > 0 else end_at)]
+    method = page[tail_at:end_at] if tail_at > 0 else ""
+    chunks, ids = {}, []
+    marks = list(re.finditer(r"<h2 id='(\w+)'>", body))
+    for i, mk in enumerate(marks):
+        cid = mk.group(1); ids.append(cid)
+        chunks[cid] = body[mk.start(): marks[i + 1].start() if i + 1 < len(marks) else len(body)]
+    # fold the long reference blocks
+    def fold_h3(html_, skip=()):
+        parts = re.split(r"(<h3>[^<]+</h3>)", html_)
+        out = parts[0]
+        for j in range(1, len(parts), 2):
+            title = re.sub("<[^>]+>", "", parts[j]); content = parts[j + 1] if j + 1 < len(parts) else ""
+            out += (parts[j] + content) if title in skip else f"<details class='fold'><summary>{title}</summary>{content}</details>"
+        return out
+    if "crypto" in chunks: chunks["crypto"] = fold_h3(chunks["crypto"], skip=("Warnings",))
+    if "themes" in chunks: chunks["themes"] = fold_h3(chunks["themes"], skip=("Sector rotation", "Radar: industries heating up"))
+    # header: drop the old anchor menu, keep title + glance + how-to-read
+    head = re.sub(r"<nav class='nav'>.*?</nav>", "", head, flags=re.S)
+    glance_at = head.find("<div class='card glance'")
+    top, today_lead = (head[:glance_at], head[glance_at:]) if glance_at >= 0 else (head, "")
+    how = ""
+    mh = re.search(r"<details class='fold'><summary>How to read this report</summary>.*?</details>", today_lead, flags=re.S)
+    if mh:
+        how, today_lead = mh.group(0), today_lead.replace(mh.group(0), "")
+    bar = ("<nav class='tabs'>" + "".join(f"<a href='#{k}' data-tab='{k}'>{v}</a>" for k, v in TABS)
+           + "<a href='premarket.html' class='ext'>Pre-market ↗</a></nav>")
+    secs = []
+    for k, _ in TABS:
+        if k == "today":
+            inner = today_lead + "".join(chunks.get(c, "") for c in TODAY_ORDER) + how
+        else:
+            inner = "".join(chunks[c] for c in ids if TAB_OF.get(c) == k)
+            if k == "score": inner += method
+        secs.append(f"<section class='tab' id='tab-{k}'>{inner}</section>")
+    extra_ids = [c for c in ids if c not in TAB_OF]                               # anything new lands in All ideas
+    if extra_ids:
+        secs[4] = secs[4].replace("</section>", "".join(chunks[c] for c in extra_ids) + "</section>")
+    stamp_html = f"<div class='mut' style='font-size:12px'>{esc(stamp)}</div>" if stamp else ""
+    return (top + stamp_html + bar + "".join(secs) + "<button id='totop' aria-label='Back to top'>↑</button>"
+            + TAB_JS + "</div></body></html>")
 
 # ============================================================================ markets monitor: compute
 def monitor_tickers() -> list[str]:
@@ -2004,8 +2870,9 @@ def theme_spark(v: list, w=90, h=24) -> str:
     col = "#3ecf8e" if v[-1] >= v[0] else "#ff6b6b"
     return f"<svg width='{w}' height='{h}'><polyline fill='none' stroke='{col}' stroke-width='1.5' points='{pts}'/></svg>"
 
-def themes_section(T: pd.DataFrame, num: int, had_prev: bool) -> str:
-    h = [f"<h2 id='themes'>{num} · Themes: which sector trends are starting</h2>"
+def themes_section(T: pd.DataFrame, num: int, had_prev: bool, sectors: pd.DataFrame | None = None, radar: str = "") -> str:
+    h = [f"<h2 id='themes'>{num} · Themes: which sector trends are starting</h2>", sectors_html(sectors), radar,
+         "<h3>Theme baskets</h3>"
          "<p class='mut'>Equal-weight baskets of stocks that share one driver. Gate 1 driver: analysts raising next-year EPS "
          "(median +3% over 90 days, 60%+ of members). Gate 2 price: basket above a rising 50-day, beating the S&amp;P 500 over 3 months, "
          "relative strength above its 50-day, 60%+ of members above their 50-day. Gate 3 behaviour: falls less than the S&amp;P 500 on its down days. "
@@ -2040,7 +2907,7 @@ def themes_section(T: pd.DataFrame, num: int, had_prev: bool) -> str:
              + "".join(rows_) + "</table></div>")
     h.append("<details class='fold'><summary>Stages</summary><p class='mut'>" + "<br>".join(
         f"<span class='badge {k}'>{k}</span>{esc(v)}" for k, v in THEME_STAGE_TEXT.items()) + "</p>"
-        "<p class='mut'>Edit the THEMES list in trade_ideas.py to add or change baskets. Saved each run as themes.csv.</p></details>")
+        "<p class='mut'>Edit the THEMES list in trade_ideas.py to add or change baskets. Saved each run as data/themes.csv.</p></details>")
     return "".join(h)
 
 # ============================================================================ crypto: regime, sectors, leaders, positioning
@@ -2438,6 +3305,16 @@ a{color:#7fb0ff}
 h2,.card[id]{scroll-margin-top:56px}
 .glance{margin-top:16px}.glance h3{margin:12px 0 4px;font-size:15px}.glance ul{margin:2px 0 6px 18px;padding:0}.glance li{margin:4px 0}
 .glance .row{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}
+.tabs{position:sticky;top:0;z-index:30;background:rgba(15,17,21,.96);backdrop-filter:blur(6px);display:flex;gap:4px;overflow-x:auto;
+  padding:8px 0;margin:10px 0 6px;border-bottom:1px solid #2a2e37;scrollbar-width:none}
+.tabs a{white-space:nowrap;padding:6px 12px;border-radius:999px;color:#c9ccd3;text-decoration:none;font-size:14px}
+.tabs a.on{background:#2b3240;color:#fff;font-weight:600}.tabs a.ext{color:#7fb0ff}
+html.js section.tab{display:none}html.js section.tab.on{display:block}
+#totop{display:none;position:fixed;right:14px;bottom:18px;z-index:40;width:42px;height:42px;border-radius:50%;border:1px solid #343a48;
+  background:#1b1f27;color:#e6e6e6;font-size:18px;cursor:pointer}
+.card.idea.lg{border-left:3px solid #3ecf8e}.card.idea.sh{border-left:3px solid #ff6b6b}
+ul.keyf{margin:8px 0 2px 0;padding:0;list-style:none;font-size:13.5px}ul.keyf li{margin:2px 0}
+.tag{display:inline-block;font-size:10.5px;color:#c9ccd3;background:#232733;border:1px solid #343a48;border-radius:4px;padding:0 5px;margin:2px 4px 0 0}
 .scan{font-size:10.5px;color:#7fb0ff;border:1px solid #2f4d7a;border-radius:4px;padding:0 4px;margin-left:4px}
 details.mg{margin:14px 0 4px}details.mg>summary{cursor:pointer;font-size:17px;font-weight:600;margin-bottom:8px}
 .mcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -2531,7 +3408,7 @@ def monitor_strip(rows: list[dict], labels: list | None = None) -> str:
     items = [f"<span><b>{esc(l)}</b> {_mon_last(by[l])} {_mon_chg(by[l], 'd1')}</span>" for l in (labels or MONITOR_STRIP) if l in by]
     return f"<div class='strip'>{''.join(items)} <a href='#markets'>all markets</a></div>" if items else ""
 
-def monitor_section(rows: list[dict], num: int) -> str:
+def monitor_section(rows: list[dict], num: int, open_groups: tuple | None = None) -> str:
     ok = [r for r in rows if r["last"] is not None]
     if not ok: return ""
     newest = max(r["date"] for r in ok)
@@ -2556,8 +3433,33 @@ def monitor_section(rows: list[dict], num: int) -> str:
                          f"<div class='ms'>{spk}</div>"
                          f"<div class='mx'><span class='mi'>1M {_mon_chg(r, 'm1')}</span><span class='sep'> · </span><span class='mi'>YTD {_mon_chg(r, 'ytd')}</span>"
                          + (f"<br>as of {r['date']:%d %b}" if stale else "") + "</div></div>")
-        h.append(f"<details class='mg' open><summary>{esc(g)}</summary><div class='mcs'>{''.join(cards)}</div></details>")
+        op = " open" if (open_groups is None or g in open_groups) else ""
+        h.append(f"<details class='mg'{op}><summary>{esc(g)}</summary><div class='mcs'>{''.join(cards)}</div></details>")
     return "".join(h)
+
+def fmt_cap(v, hk: bool = False) -> str:
+    if v is None or (isinstance(v, float) and np.isnan(v)) or v <= 0: return ""
+    cur = "HK$" if hk else "$"
+    usd = v / 7.8 if hk else v                                   # size band in US$
+    band = "mega" if usd >= 200e9 else "large" if usd >= 10e9 else "mid" if usd >= 2e9 else "small" if usd >= 300e6 else "micro"
+    num = f"{v / 1e12:.1f}tn" if v >= 1e12 else f"{v / 1e9:.0f}bn" if v >= 1e10 else f"{v / 1e9:.1f}bn" if v >= 1e9 else f"{v / 1e6:.0f}m"
+    return f"{cur}{num} {band} cap"
+
+def co_info(r) -> str:
+    """'Semiconductors · $65bn large cap' for stocks; empty for everything else."""
+    if r.get("asset_class") != "Stocks": return ""
+    ind = r.get("industry") if isinstance(r.get("industry"), str) else (r.get("sector") if isinstance(r.get("sector"), str) else "")
+    parts = [x for x in (ind, fmt_cap(r.get("mcap"), str(r.get("ticker", "")).endswith(".HK"))) if x]
+    return " · ".join(parts)
+
+def strength_cell(e: dict) -> str:
+    """Small meter: how strong this fact is (only shown where strength is graded)."""
+    sv = e.get("s", 1.0)
+    if sv >= 0.999 and not str(e.get("label", "")).startswith(("Next-year", "Analyst", "Revenue", "Operating", "Forward", "Relative", "Insider")):
+        return "<td></td>"
+    n = 1 + int(round((sv - 0.3) / 0.7 * 3))                      # 1-4 bars
+    word = ["weak", "moderate", "strong", "very strong"][n - 1]
+    return f"<td class='mut' title='strength {sv:.2f}' style='white-space:nowrap;font-size:11px'>{'▮' * n}{'▯' * (4 - n)} {word}</td>"
 
 def anchor(t: str) -> str:
     return "c-" + "".join(ch if ch.isalnum() else "-" for ch in t)
@@ -2598,27 +3500,37 @@ def idea_card(r, sparks, event_note: str = "", news: list | None = None, earn: d
     cl = "L" if d > 0 else "S"
     E = json.loads(r.evidence)
     rows = "".join(f"<tr><td class='{'ok' if e['vote'] == d else 'no'}'>{'✓' if e['vote'] == d else '✗'}</td>"
-                   f"<td>{esc(e['label'])}</td><td class='n'>{esc(e['value'])}</td></tr>" for e in E)
+                   f"<td>{esc(e['label'])}</td><td class='n'>{esc(e['value'])}</td>{strength_cell(e)}</tr>" for e in E)
     chg = f"<span class='badge {r.change}'>{r.change}</span>" if r.get("change") else ""
+    key = sorted([e for e in E if e["vote"] == d], key=lambda e: -e.get("w", 1) * e.get("s", 1) if e.get("w", 1) <= 1 else 0)[:3]
+    key_html = ("<ul class='keyf'>" + "".join(f"<li><span class='ok'>✓</span> {esc(e['label'].split(' (')[0])} <b>{esc(e['value'])}</b>"
+                + (f" <span class='mut'>{['weak', 'moderate', 'strong', 'very strong'][1 + int(round((e.get('s', 1) - 0.3) / 0.7 * 3)) - 1]}</span>" if e.get("s", 1) < 0.999 else "")
+                + "</li>" for e in key) + "</ul>") if key else ""
     plan = [("Entry", f"{fmt_price(r.entry)}" + (" (on trigger)" if r.state == "EARLY" else " (wait for pullback)" if r.state == "STRETCHED" else " (at market)")),
             ("Stop", f"{fmt_price(r.stop)} ({r.risk_pct:.1%} away)" if r.risk_pct else "–"),
             ("Size", f"≈ {r['size']:.0%} of capital to risk 1%" if r.get("size") else "–"),
-            ("Room", f"{r.room_to_extreme:+.1%} to the 52-week {'high' if d > 0 else 'low'} ({r.r_multiple:.1f}× risk)"
+            ("Room", (f"near a 52-week {'high' if d > 0 else 'low'}: no overhead resistance, target set at 3× the stop distance ({r.room_to_extreme:+.1%})"
+                      if r.get("at_extreme") is True else
+                      f"{r.room_to_extreme:+.1%} to the 52-week {'high' if d > 0 else 'low'} ({r.r_multiple:.1f}× risk)")
                      if r.get("r_multiple") else "at or beyond the 52-week extreme"),
+            ("Targets", f"2R {fmt_price(r.target_2r)} · 3R {fmt_price(r.target_3r)} (R = entry-to-stop distance)" if pd.notna(r.get("target_2r")) else "–"),
             ("Wrong if", f"daily close {'below' if d > 0 else 'above'} {fmt_price(r.stop)}, or the ✓ evidence flips")]
-    return (f"<div class='card' id='{anchor(r.ticker)}'><div><span class='badge {r.state}'>{r.state}</span>{chg}"
-            f"<span class='{cl}'>{r.direction}</span> <b>{esc(r['name'])}</b> <span class='mut'>{esc(r.ticker) if r.ticker != r['name'] else ''} · {esc(r.asset_class)}</span>"
+    return (f"<div class='card idea {'lg' if d > 0 else 'sh'}' id='{anchor(r.ticker)}'><div><span class='badge {r.state}'>{r.state}</span>{chg}"
+            f"<span class='{cl}'>{r.direction}</span> <b>{esc(r['name'])}</b> <span class='mut'>{esc(r.ticker) if r.ticker != r['name'] else ''} · {esc(co_info(r) or r.asset_class)}</span>"
             + (" <span class='scan'>scan</span>" if r.get("scan") is True else "") + "</div>"
+            + (f"<div>{tag_chips(r.get('tags'))}</div>" if tag_chips(r.get('tags')) else "") +
             f"<div style='margin-top:6px'><span class='conv'>{r.conviction:.0f}</span><span class='mut'> conviction · "
             f"{r.n_for} for / {r.n_against} against</span></div>"
             f"<div style='margin:6px 0'>{esc(r.timing)}</div>"
             + (f"<div class='mut' style='color:#f5c451'>⚠ Event risk: {esc(event_note)}</div>" if event_note else "")
             + (f"<div class='mut' style='color:#f5c451'>⚠ Earnings {earn:%a %d %b} ({(earn - dt.date.today()).days} days)</div>"
-               if earn and 0 <= (earn - dt.date.today()).days <= 21 else "") +
-            f"{spark_svg(sparks[r.ticker], d) if r.ticker in sparks else ''}"
-            f"<details class='evd'{' open' if open_ev else ''}><summary>Evidence: {r.n_for} for / {r.n_against} against</summary><table class='ev'>{rows}</table></details>"
+               if earn and 0 <= (earn - dt.date.today()).days <= 21 else "")
+            + key_html +
             f"<div class='plan'>{''.join(f'<b>{k}</b><span>{esc(v)}</span>' for k, v in plan)}</div>"
-            + ext_html(ext, r, bool(earn) and abs((earn - dt.date.today()).days) <= 1) + options_html(opt, r, open_ev) + headlines_html(news) + "</div>")
+            + ext_html(ext, r, bool(earn) and abs((earn - dt.date.today()).days) <= 1)
+            + f"<details class='evd'><summary>Chart and all evidence: {r.n_for} for / {r.n_against} against</summary>"
+            + f"{spark_svg(sparks[r.ticker], d) if r.ticker in sparks else ''}<table class='ev'>{rows}</table></details>"
+            + options_html(opt, r, False) + headlines_html(news) + "</div>")
 
 def headlines_html(news: list | None) -> str:
     """Headline, source and link only (no article text). Links only if they are http(s)."""
@@ -2656,7 +3568,9 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
     sc = extras.get("scorecard")
     al = alert_rows(df)
     dcls = lambda r: "L" if r.direction == "LONG" else "S"
-    nm_html = lambda r: f"{esc(r['name'])}" + (f" <span class='mut'>{esc(r.ticker)}</span>" if r.ticker != r["name"] else "")
+    nm_html = lambda r: (f"{esc(r['name'])}" + (f" <span class='mut'>{esc(r.ticker)}</span>" if r.ticker != r["name"] else "")
+                         + (f"<div class='mut' style='font-size:11.5px'>{esc(co_info(r))}</div>" if co_info(r) else "")
+                         + (f"<div>{tag_chips(r.get('tags'))}</div>" if tag_chips(r.get('tags')) else ""))
     h = [f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
          f"<title>Trade Ideas {asof}</title><style>{CSS}</style></head><body><div class='w'>"]
     h.append(f"<h1>Trade Ideas</h1><div class='mut'>As of {asof}{' · DEMO DATA (synthetic, not real markets)' if demo else ''}"
@@ -2665,19 +3579,21 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
              "<a href='#best'>Best ideas</a><a href='#next'>Next up</a><a href='#all'>All ideas</a><a href='#moves'>Unexplained</a>"
              "<a href='#score'>Scorecard</a><a href='#alerts'>Alerts</a></nav>")
     # ---------- at a glance
-    easy = sum(1 for c in R["conditions"] if c[3] == 1); tight = sum(1 for c in R["conditions"] if c[3] == -1)
+    easy = sum(1 for c in R["conditions"] if float(c[3]) >= 0.05); tight = sum(1 for c in R["conditions"] if float(c[3]) <= -0.05)
     g = [f"<div class='card glance' id='glance'><div class='row'><span class='big {R['label']}' style='font-size:26px'>{R['label']}</span>"
          f"<span>Liquidity score {R['score']:+.2f} · {easy} easy / {tight} tight · {TOP_N[R['label']]} best-idea slots</span></div>"
          + monitor_strip(extras.get("monitor", []))]
     g.append("<h3>Best ideas</h3>" + ("<ul>" + "".join(
         f"<li><a href='#{anchor(r.ticker)}'><span class='{dcls(r)}'>{r.direction}</span> {esc(r['name'])}</a> "
+        + (f"<span class='mut'>({esc(co_info(r))})</span> " if co_info(r) else "") +
         f"<span class='badge {r.state}'>{r.state}</span> conviction {r.conviction:.0f} · entry {fmt_price(r.entry)} · stop {fmt_price(r.stop)}"
         + (f" · <span class='mut'>options: {esc(OPTS[r.ticker]['kind'])}</span>" if OPTS.get(r.ticker) and OPTS[r.ticker].get("kind") else "")
         + (f" <span class='badge {r.change}'>{r.change}</span>" if r.get("change") else "") + "</li>"
         for _, r in best.iterrows()) + "</ul>" if not best.empty else "<p class='mut'>None today: no strong thesis with price confirming. Staying small is a valid answer.</p>"))
     if not nxt.empty:
         g.append("<h3>Next up (waiting for trigger)</h3><ul>" + "".join(
-            f"<li><a href='#{anchor(r.ticker)}'><span class='{dcls(r)}'>{r.direction}</span> {esc(r['name'])}</a> · conviction {r.conviction:.0f} · "
+            f"<li><a href='#{anchor(r.ticker)}'><span class='{dcls(r)}'>{r.direction}</span> {esc(r['name'])}</a> "
+            + (f"<span class='mut'>({esc(co_info(r))})</span> " if co_info(r) else "") + f"· conviction {r.conviction:.0f} · "
             f"trigger {fmt_price(r.trigger_level)}" + (f" ({(r.trigger_level / r.price - 1):+.1%} away)" if pd.notna(r.get("trigger_level")) else "") + "</li>"
             for _, r in nxt.iterrows()) + "</ul>")
     if had_prev:
@@ -2721,16 +3637,38 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
              "<span class='badge STRETCHED'>STRETCHED</span><span class='mut'>valid but far from the 50-day average: wait for a pullback.</span><br>"
              "<span class='badge EARLY'>EARLY</span><span class='mut'>thesis in place, price not yet: act only on the trigger.</span><br>"
              "<span class='badge CONTRADICTED'>CONTRADICTED</span><span class='mut'>price says the thesis is wrong (for now).</span></p></details>")
+    if extras.get("positions_html"):
+        h.append(extras["positions_html"])
     # ---------- 1 markets
-    h.append(monitor_section(extras.get("monitor", []), 1))
+    h.append(monitor_section(extras.get("monitor", []), 1, open_groups=("Global indices", "Rates", "Spreads")))
     # ---------- 2 regime
+    mdl = R.get("model", "v1")
+    tr = R.get("trend")
+    trend_txt = ("" if tr is None else f" · <b style='color:{'#3ecf8e' if tr > 0.05 else '#ff6b6b' if tr < -0.05 else '#9aa0aa'}'>"
+                 f"{'improving' if tr > 0.05 else 'deteriorating' if tr < -0.05 else 'steady'}</b> ({tr:+.2f} in 4 weeks)")
+    other = (f"v1 (6 yes/no votes) reads {R['v1_label']} {R['v1_score']:+.2f}" if mdl == "v2" and "v1_score" in R else
+             f"v2 (10 graded inputs) reads {R['v2_label']} {R['v2_score']:+.2f}" if "v2_score" in R else "")
+    hist = R.get("history") if mdl == "v2" else (R.get("history_v1") or R.get("history"))
     h.append("<h2 id='regime'>2 · Liquidity regime</h2><div class='card'>"
              + ("<p class='mut'>⚠ FRED unreachable — using market proxies: " + esc("; ".join(R.get('proxy_notes', []))) + "</p>" if R.get('proxy_notes') else "")
-             + "<table><tr><th>Input</th><th>Reading</th><th>Vote</th><th class='hide-m'>Why it matters</th></tr>")
+             + f"<div class='row' style='gap:12px;align-items:baseline'><span class='big {R['label']}'>{R['label']}</span><span>score {R['score']:+.2f}{trend_txt}</span></div>"
+             + (f"<div>{regime_history_svg(hist)}<div class='mut' style='font-size:11px'>last 6 months, weekly (dashed line = 0)</div></div>" if hist else "")
+             + f"<p class='mut'>Model in use: <b>{'v2 · 10 graded inputs' if mdl == 'v2' else 'v1 · 6 yes/no votes'}</b>"
+             + (f" ({esc(R['backtest'].get('why', ''))})" if R.get("backtest") else " (backtest pending)") + (f". The other model: {other}." if other else ".") + "</p>"
+             + "<table><tr><th>Input</th><th>Reading</th><th>Reads</th><th class='hide-m'>Why it matters</th></tr>")
     for _, lab, val, vote, expl in R["conditions"]:
-        v = {1: "<span class='L'>easy</span>", -1: "<span class='S'>tight</span>", 0: "n/a"}[vote]
+        g_ = float(vote)
+        if abs(g_) < 0.05:
+            v = "<span class='mut'>neutral</span>" if val != "n/a" else "<span class='mut'>n/a</span>"
+        elif mdl == "v2":
+            n_ = 1 + int(min(abs(g_), 0.999) * 4)
+            v = (f"<span class='{'L' if g_ > 0 else 'S'}'>{'easy' if g_ > 0 else 'tight'}</span> "
+                 f"<span class='mut' style='font-size:11px'>{'▮' * n_}{'▯' * (4 - n_)} {g_:+.2f}</span>")
+        else:
+            v = "<span class='L'>easy</span>" if g_ > 0 else "<span class='S'>tight</span>"
         h.append(f"<tr><td>{esc(lab)}</td><td class='n'>{esc(val)}</td><td>{v}</td><td class='mut hide-m'>{esc(expl)}</td></tr>")
     h.append("</table>")
+    h.append(regime_backtest_html(R.get("backtest", {}), mdl))
     if R.get("priced") is not None:
         pr = R["priced"]
         h.append(f"<p class='mut'>Already priced in: the 2-year yield is {pr:+.2f}pp versus Fed funds, so the market expects "
@@ -2759,7 +3697,7 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
             h.append(f"<details class='fold'{' open' if len(ch) <= 6 else ''}><summary>{len(ch)} idea changes</summary>"
                      f"<table class='stack'><tr class='hd'><th>Change</th><th>State · conviction</th><th>Timing</th></tr>{rows_}</table></details>")
     # ---------- themes
-    h.append(themes_section(extras.get("themes"), 4, extras.get("themes_prev", False)))
+    h.append(themes_section(extras.get("themes"), 4, extras.get("themes_prev", False), extras.get("sectors"), extras.get("radar_html", "")))
     # ---------- crypto
     if extras.get("crypto") is not None:
         h.append(crypto_section(extras.get("crypto"), 5, evs))
@@ -2781,6 +3719,7 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
     # ---------- 5 all ideas (collapsed per asset class)
     h.append("<h2 id='all'>8 · All ideas with a thesis</h2><p class='mut'>Tap an asset class to open it. Ideas that don't qualify yet "
              "(conviction under 40, fewer than 2 independent supporting facts, or more against than for) are in a second fold.</p>")
+    h.append(extras.get("ipos_html", ""))
     scs = extras.get("scan")
     if scs:
         h.append(f"<p class='mut'>Stock scan today: {scs['listed']:,} NYSE/Nasdaq listings → {scs['liquid']:,} liquid "
@@ -2804,7 +3743,7 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
         q = sub[sub.qualifies].sort_values(["conviction", "o"], ascending=[False, True])
         nq = sub[~sub.qualifies].sort_values("conviction", ascending=False)
         fresh = int((q.state == "FRESH").sum())
-        more = lambda x, k: (f"<p class='mut'>…and {len(x) - k} more in ideas_*.csv.</p>" if len(x) > k else "")
+        more = lambda x, k: (f"<p class='mut'>…and {len(x) - k} more in history/ideas_*.csv.</p>" if len(x) > k else "")
         h.append(f"<details class='fold'><summary>{cls} · {len(q)} qualify" + (f" · {fresh} FRESH" if fresh else "") + "</summary>"
                  + (idea_rows(q.head(60)) + more(q, 60) if len(q) else "<p class='mut'>None qualify.</p>")
                  + (f"<details class='fold'><summary class='mut'>{len(nq)} that don't qualify yet</summary>{idea_rows(nq.head(40))}{more(nq, 40)}</details>" if len(nq) else "")
@@ -2822,6 +3761,9 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
                  f"<table class='stack'><tr class='hd'><th>Instrument</th><th>Move</th><th>Possible reason (recent headlines)</th></tr>{rows_}</table></details>")
     # ---------- 7 scorecard
     h.append("<h2 id='score'>10 · Scorecard: how past ideas did</h2>")
+    if sc is not None and sc.attrs.get("verdict"):
+        v_ = sc.attrs["verdict"]; col_ = "#3ecf8e" if v_.startswith("YES") else "#f5c451" if v_.startswith("NOT YET") else "#9aa0aa"
+        h.append(f"<div class='card'><b>Does conviction predict returns?</b> <span style='color:{col_}'>{esc(v_)}</span></div>")
     if sc is None or sc.empty:
         h.append("<p class='mut'>Not enough history yet. Ideas need at least 5 trading days to be scored; it fills up automatically with daily runs.</p>")
     else:
@@ -2831,8 +3773,10 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
                         f"<td class='mut'>3 months: {cell(r_, 63)}</td></tr>" for _, r_ in sc.iterrows())
         h.append(f"<details class='fold' open><summary>Results by group</summary><table class='stack'><tr class='hd'><th>Group</th><th>After 1 week</th>"
                  f"<th>After 1 month</th><th>After 3 months</th></tr>{rows_}</table>"
-                 "<p class='mut'>Each idea is logged when it first qualifies (idea_log.csv) and scored from the logged price. Hit = moved the right way. "
-                 "For EARLY ideas the log price is before the trigger, so treat them as a rough guide. Under about 30 ideas per row is mostly noise.</p></details>")
+                 "<p class='mut'>Each idea is logged when it first qualifies (data/idea_log.csv) and scored from the logged price. Hit = moved the right way. "
+                 "For EARLY ideas the log price is before the trigger, so treat them as a rough guide. Under about 30 ideas per row is mostly noise. "
+                 "Ideas that stopped trading (delisted, acquired) are scored at their last price, so failures aren't hidden"
+                 + (f" ({sc.attrs.get('delisted')} so far)" if sc.attrs.get("delisted") else "") + ". Setup rows show whether the entry tags add anything.</p></details>")
     # ---------- 8 alerts
     h.append("<h2 id='alerts'>11 · Alerts to set</h2>")
     if al.empty:
@@ -2842,7 +3786,7 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
                         f"<td class='n'>{esc(a.condition)} {fmt_price(a.level)}</td><td class='mut'>{esc(a.meaning)}</td></tr>" for a in al.itertuples())
         h.append(f"<details class='fold'><summary>{len(al)} alert levels (TradingView or your broker)</summary>"
                  f"<table class='stack'><tr class='hd'><th>Alert</th><th>Level</th><th>Meaning</th></tr>{rows_}</table>"
-                 "<p class='mut'>Also saved as tradingview_alerts.csv. tradingview_watchlist.txt imports the symbols into TradingView (Watchlist menu → Import list); "
+                 "<p class='mut'>Also saved as data/tradingview_alerts.csv. data/tradingview_watchlist.txt imports the symbols into TradingView (Watchlist menu → Import list); "
                  "alerts must be set by hand.</p></details>")
     # ---------- method
     h.append("<details class='fold'><summary>Method</summary><ol class='mut'>"
@@ -2886,6 +3830,10 @@ def alert_rows(df: pd.DataFrame) -> pd.DataFrame:
         if r.state == "STRETCHED" and pd.notna(r.get("entry")):
             rows.append({**base, "alert": "PULLBACK", "condition": f"price {'crosses down' if d > 0 else 'crosses up'}",
                          "level": round(float(r.entry), 4), "meaning": "back near the 50-day average: better entry zone"})
+        if (r.best_idea or r.next_up) and pd.notna(r.get("target_2r")):
+            for k, col_ in (("TARGET 2R", "target_2r"), ("TARGET 3R", "target_3r")):
+                rows.append({**base, "alert": k, "condition": f"price {'crosses up' if d > 0 else 'crosses down'}",
+                             "level": round(float(r[col_]), 4), "meaning": "profit target: consider taking partial profits / trailing the stop"})
         if pd.notna(r.get("stop")):
             rows.append({**base, "alert": "STOP", "condition": f"close {'crosses down' if d > 0 else 'crosses up'}",
                          "level": round(float(r.stop), 4), "meaning": "idea is wrong: exit / do not enter"})
@@ -2900,10 +3848,10 @@ def write_tradingview(df: pd.DataFrame, out: str) -> tuple[str, str]:
         syms = [tv_symbol(t) for t in sub.sort_values("conviction", ascending=False).ticker]
         if syms:
             parts.append(f"###{title}," + ",".join(syms))
-    wl = os.path.join(out, "tradingview_watchlist.txt")
+    wl = dpath(out, "tradingview_watchlist.txt")
     with open(wl, "w") as fh:
         fh.write(",".join(parts) + "\n")
-    al = os.path.join(out, "tradingview_alerts.csv")
+    al = dpath(out, "tradingview_alerts.csv")
     alert_rows(df).to_csv(al, index=False)
     return wl, al
 
@@ -3016,7 +3964,7 @@ def check_trade(ticker: str, date: str, side_txt: str, out: str, demo_data=None)
     sp = {"c": full["Close"].iloc[-300:], "ma50": full["Close"].rolling(50).mean().iloc[-300:], "stop": stop,
           "trigger": prices_then[t].index[-1], "level": None}
     ev_rows = lambda E, d: "".join(f"<tr><td class='{'ok' if e['vote'] == d else 'no'}'>{'✓' if e['vote'] == d else '✗'}</td>"
-                                   f"<td>{esc(e['label'])}</td><td class='n'>{esc(e['value'])}</td></tr>" for e in E) or "<tr><td class='mut'>No evidence</td></tr>"
+                                   f"<td>{esc(e['label'])}</td><td class='n'>{esc(e['value'])}</td>{strength_cell(e)}</tr>" for e in E) or "<tr><td class='mut'>No evidence</td></tr>"
     h = [f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
          f"<title>Trade check {t} {D}</title><style>{CSS}</style></head><body><div class='w'>",
          f"<h1>Trade check: {'LONG' if side > 0 else 'SHORT'} {esc(t)} from {D:%d %b %Y}</h1>",
@@ -3035,7 +3983,7 @@ def check_trade(ticker: str, date: str, side_txt: str, out: str, demo_data=None)
          "<p class='mut'>One trade can't prove or disprove the engine. It shows whether its reasoning matched yours and whether its risk rules "
          "would have helped. The scorecard, built over months, is the real test.</p></div></body></html>"]
     os.makedirs(out, exist_ok=True)
-    path = os.path.join(out, f"check_{t}_{D}.html")
+    path = hpath(out, f"check_{t}_{D}.html")
     for p_ in (path, os.path.join(out, "check_latest.html")):
         with open(p_, "w", encoding="utf-8") as fh:
             fh.write("".join(h))
@@ -3050,6 +3998,7 @@ def main():
     ap.add_argument("--seed", type=int, default=7, help=argparse.SUPPRESS)
     ap.add_argument("--no-fundamentals", action="store_true", help="skip per-stock fundamentals (faster)")
     ap.add_argument("--no-options", action="store_true", help="skip the options plan")
+    ap.add_argument("--positions", default=None, help="CSV of your positions (default: positions.csv, or the POSITIONS secret)")
     ap.add_argument("--no-crypto", action="store_true", help="skip the crypto section")
     ap.add_argument("--universe", choices=["broad", "core"], default=os.environ.get("UNIVERSE", "broad"),
                     help="broad = scan every liquid NYSE/Nasdaq stock and ADR (slower); core = the built-in list only")
@@ -3060,6 +4009,7 @@ def main():
     ap.add_argument("--date", help="date you entered the trade, YYYY-MM-DD (with --check)")
     ap.add_argument("--side", default="long", help="long or short (with --check)")
     a = ap.parse_args()
+    migrate_layout(a.out)
     if a.premarket:
         premarket_run(a.out, a.demo, a.force)
         return
@@ -3077,21 +4027,33 @@ def main():
     raise_open_file_limit()
     tickers = [u[0] for u in UNIVERSE]
     stocks = [u[0] for u in UNIVERSE if u[3] == "stock"]
-    start = (dt.date.today() - dt.timedelta(days=900)).isoformat()
+    start = (dt.date.today() - dt.timedelta(days=2400)).isoformat()
     extra, scan_stats = [], None
+    radar_I, radar_S, ipo_list, all_names = pd.DataFrame(), pd.DataFrame(), [], {}
+    data_dir = os.path.dirname(dpath(a.out, "x"))
     if a.demo:
         print("Demo mode: synthetic data")
         scan_names = {t: t for t in DEMO_SCAN} if a.universe == "broad" else {}
-        prices, macro, funds = make_demo(tickers + [t for t in monitor_tickers() + theme_tickers() if t not in tickers] + list(scan_names), a.seed)
+        prices, macro, funds = make_demo(tickers + [t for t in monitor_tickers() + theme_tickers() + sector_tickers() if t not in tickers] + list(scan_names), a.seed)
         if scan_names:
             R0 = macro_regime(macro)
             cands, scan_stats = scan_funnel(prices, set(tickers), scan_names)
             short_ = scan_shortlist(cands, prices, macro, funds, R0, SCAN["shortlist"])
             extra = [(t, scan_names[t], "Stocks", "stock", "SPY") for t in short_]
             scan_stats["shortlist"] = len(short_)
+            inds = ["Semiconductors & Related Devices", "Services-Prepackaged Software", "Pharmaceutical Preparations",
+                    "Retail-Eating Places", "Construction Special Trade Contractors", "State Commercial Banks"]
+            rt = scan_stats["liquid_list"] + [t for t in stocks if is_us_stock(t)]
+            all_names = {**{u[0]: u[1] for u in UNIVERSE}, **scan_names}
+            radar_I, radar_S = build_radar(prices, rt, {t: inds[sum(map(ord, t)) % len(inds)] for t in rt}, all_names)
+            ipo_list = scan_stats["ipo_list"]
+            if "SPY" in prices:                                   # a synthetic recent listing so the IPO watch is exercised
+                base_ = prices["SPY"].iloc[-60:].copy()
+                prices["ANT"] = base_ / float(base_["Close"].iloc[0]) * 83.0 * np.linspace(1.0, 1.25, len(base_))[:, None]
+                all_names["ANT"] = "Anthropic (demo)"; ipo_list = ipo_list + ["ANT"]
     else:
         print("Downloading macro data from FRED ...");  macro = load_macro_live(start)
-        print("Downloading prices from Yahoo Finance ...");  prices = load_prices_live(sorted(set(tickers + BENCHMARKS + PROXY_TICKERS + monitor_tickers() + theme_tickers())), a.out)
+        print("Downloading prices from Yahoo Finance ...");  prices = load_prices_live(sorted(set(tickers + BENCHMARKS + PROXY_TICKERS + monitor_tickers() + theme_tickers() + sector_tickers())), a.out)
         us = [t for t in stocks if is_us_stock(t)]
         sec = {}
         if a.universe == "broad":
@@ -3107,14 +4069,39 @@ def main():
                 sec = load_sec(us + cands)
             R0 = macro_regime(fill_macro_gaps(dict(macro), prices)[0])
             short_ = scan_shortlist(cands, prices, macro, sec, R0, SCAN["shortlist"])
+            try:                                          # always re-check yesterday's qualifying scan names (honest exits)
+                pv_ = pd.read_csv(dpath(a.out, "latest_ideas.csv"))
+                carry = [t for t in pv_[pv_.qualifies.astype(str).str.lower().eq("true") & pv_.get("scan", False).astype(str).str.lower().eq("true")].ticker
+                         if t in names and t in prices and t not in short_ and len(prices[t]) >= 210]
+                if carry:
+                    print(f"  + {len(carry)} of yesterday's scan ideas re-checked")
+                    if not a.no_fundamentals:
+                        sec.update(load_sec([t for t in carry if t not in sec]))
+                    short_ = short_ + carry
+            except Exception:
+                pass
             extra = [(t, names[t], "Stocks", "stock", "SPY") for t in short_]
             for i_, u_ in enumerate(UNIVERSE):            # proper company names for the core list too
                 if u_[3] == "stock" and u_[1] == u_[0] and u_[0] in names:
                     UNIVERSE[i_] = (u_[0], names[u_[0]]) + tuple(u_[2:])
             scan_stats["shortlist"] = len(short_)
             print(f"  shortlist: {len(short_)} stocks get the full evidence check")
-            keep = set(tickers) | set(BENCHMARKS) | set(PROXY_TICKERS) | set(monitor_tickers()) | set(theme_tickers()) | set(short_)
+            print("Theme radar: industry breadth across all liquid stocks ...")
+            rt = scan_stats["liquid_list"] + us
+            all_names = {**names, **{u[0]: u[1] for u in UNIVERSE}}
+            try:
+                radar_I, radar_S = build_radar(prices, rt, load_sic(rt, data_dir), all_names)
+                print(f"  {int(radar_I.heating.sum()) if not radar_I.empty else 0} industries heating up")
+            except Exception as e_:
+                print(f"  ! radar failed ({e_.__class__.__name__}: {e_})")
+            ipo_list = scan_stats["ipo_list"]
+            keep = set(tickers) | set(BENCHMARKS) | set(PROXY_TICKERS) | set(monitor_tickers()) | set(theme_tickers()) | set(sector_tickers()) | set(short_) | set(ipo_list)
             prices = {t: v for t, v in prices.items() if t in keep}
+        if a.universe != "broad":
+            try:
+                radar_I, radar_S = build_radar(prices, us, load_sic(us, data_dir), {u[0]: u[1] for u in UNIVERSE})
+            except Exception as e_:
+                print(f"  ! radar failed ({e_.__class__.__name__})")
         deep = stocks + [x[0] for x in extra]
         deep_us = [t for t in deep if is_us_stock(t)]
         funds = {} if a.no_fundamentals else (print(f"Downloading stock fundamentals for {len(deep)} stocks (slow) ...") or load_fundamentals_live(deep))
@@ -3143,8 +4130,48 @@ def main():
     if not a.demo and len(prices) < 0.5 * len(tickers):
         sys.exit(f"\nOnly {len(prices)}/{len(tickers)} instruments downloaded - stopping rather than writing a misleading report.\n"
                  "Check your internet connection, then run again. If it keeps failing, see the troubleshooting notes in README.md.")
+    if "DX-Y.NYB" in prices:
+        macro["dxy"] = prices["DX-Y.NYB"]["Close"]
     R = macro_regime(macro)
     R["proxy_notes"] = proxy_notes
+    # --- regime model: v1 (6 yes/no votes) or v2 (10 graded inputs), whichever the weekly backtest favours
+    bt_path = dpath(a.out, "regime_backtest.json")
+    try:
+        B = json.load(open(bt_path))
+    except Exception:
+        B = {}
+    stale = not B or (dt.date.today() - dt.date.fromisoformat(B.get("computed", "2000-01-01"))).days >= 7
+    if stale:
+        try:
+            if a.demo:
+                hp = {t: prices[t] for t in ("SPY", "QQQ", "BTC-USD") if t in prices}
+                B = regime_backtest(macro, hp)
+            else:
+                print("Regime backtest (weekly since 2006, runs once a week) ...")
+                mh = load_macro_live("2002-01-01", keys=["fed_funds", "ust2y", "ust10y", "real10y", "cpi", "fed_assets", "tga", "rrp",
+                                                        "ecb_assets", "boj_assets", "hy_spread", "nfci", "sofr", "iorb", "ioer", "m2"])
+                hp = load_history_max(["SPY", "QQQ", "BTC-USD", "DX-Y.NYB"], a.out)
+                if "DX-Y.NYB" in hp: mh["dxy"] = hp["DX-Y.NYB"]["Close"]
+                B = regime_backtest(mh, hp)
+            if B:
+                json.dump(B, open(bt_path, "w"), indent=1)
+                print(f"  {B.get('why')}")
+        except Exception as e_:
+            print(f"  ! regime backtest failed ({e_.__class__.__name__}: {e_}); keeping the previous result")
+    active = REGIME_MODEL if REGIME_MODEL in ("v1", "v2") else (B.get("winner") or "v1")
+    R2 = v2_regime(macro, R)
+    if active == "v2" and R2:
+        R2["v1_score"], R2["v1_label"] = R["score"], R["label"]
+        R = R2
+    else:
+        R["model"] = "v1"
+        if R2:
+            R["v2_score"], R["v2_label"], R["history"], R["trend_v2"] = R2["score"], R2["label"], R2.get("history"), R2.get("trend")
+            R["history_v1"] = R2.get("history_v1")
+            hv = R2.get("history_v1") or []
+            R["trend"] = (hv[-1] - hv[-5]) if len(hv) > 5 else None
+    R["backtest"], R["active_model"] = B, R.get("model", "v1")
+    sectors = build_sectors(prices)
     df, sparks = build_ideas(prices, macro, funds, R, extra)
     if df.empty:
         sys.exit("No usable price data — check your internet connection or yfinance version.")
@@ -3162,13 +4189,40 @@ def main():
         if ext_list:
             print(f"After-hours prices for {len(ext_list)} ideas ...")
             ext = load_extended(ext_list, prices, a.out)
-    prev_path = os.path.join(a.out, "latest_ideas.csv")
-    df, exits, had_prev = changes_vs_previous(df, prev_path)
+    prev_path = dpath(a.out, "latest_ideas.csv")
+    if not a.demo:                                       # names we no longer track but still need a price for
+        need = set()
+        if os.path.exists(prev_path):
+            try:
+                pv = pd.read_csv(prev_path); need |= set(pv[pv.qualifies.astype(str).str.lower().eq("true")].ticker)
+            except Exception: pass
+        lp = dpath(a.out, "idea_log.csv")
+        if os.path.exists(lp):
+            try:
+                lg = pd.read_csv(lp, parse_dates=["logged"])
+                need |= set(lg[lg.logged > pd.Timestamp.now() - pd.Timedelta(days=120)].ticker)
+            except Exception: pass
+        need = sorted(t for t in need if t not in prices)[:600]
+        if need:
+            print(f"Prices for {len(need)} past ideas no longer in today's list (exits and scorecard) ...")
+            prices.update(load_prices_live(need, a.out, batch=40, quiet=True))
+    df, exits, had_prev = changes_vs_previous(df, prev_path, prices)
+    pos_df = load_positions(a.positions)
+    pos_html = ""
+    if not pos_df.empty:
+        miss = [t for t in pos_df.ticker if t not in prices]
+        if miss and not a.demo:
+            prices.update(load_prices_live(miss, a.out, quiet=True))
+        pos_html = positions_section(position_rows(pos_df, prices, df), pos_df.attrs.get("source", "file"))
+        print(f"Positions: {len(pos_df)} checked" + (" (encrypted in the report)" if pos_df.attrs.get("source") == "secret" and pos_html else ""))
+    ipos = build_ipos(prices, ipo_list, all_names, (load_sic(ipo_list, data_dir) if (ipo_list and not a.demo) else {}))
+    if not ipos.empty:
+        ipos.to_csv(os.path.join(data_dir, "recent_ipos.csv"), index=False)
     asof = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     stamp = dt.datetime.now().strftime("%Y%m%d_%H%M")
-    df.to_csv(os.path.join(a.out, f"ideas_{stamp}.csv"), index=False)
+    df.to_csv(hpath(a.out, f"ideas_{stamp}.csv"), index=False)
     df.to_csv(prev_path, index=False)
-    report = os.path.join(a.out, f"trade_ideas_{stamp}.html")
+    report = hpath(a.out, f"trade_ideas_{stamp}.html")
     bets = independent_bets(df, prices)
     log, scorecard = update_log_and_scorecard(df, prices, a.out)
     opts = {}
@@ -3185,9 +4239,9 @@ def main():
             ff = last(macro.get("fed_funds")); r_free = (ff or 4.0) / 100
             evs = upcoming_events(n=8)
             opts = {r.ticker: option_plan(r, chains, r_free, earnings.get(r.ticker), evs) for _, r in pick.iterrows()}
-            options_csv(opts, os.path.join(a.out, "options_plan.csv"))
+            options_csv(opts, dpath(a.out, "options_plan.csv"))
     monitor = build_monitor(macro, prices)
-    monitor_csv(monitor, os.path.join(a.out, "markets.csv"))
+    monitor_csv(monitor, dpath(a.out, "markets.csv"))
     eps_rev = {}
     if a.demo:
         rng_ = np.random.default_rng(a.seed + 3)
@@ -3199,29 +4253,34 @@ def main():
         print(f"Downloading EPS revisions for {len(todo_)} theme stocks ...")
         eps_rev = known | load_eps_revisions(todo_)
     themes = build_themes(prices, eps_rev)
-    themes_prev = os.path.join(a.out, "latest_themes.csv")
+    themes_prev = dpath(a.out, "themes.csv")
     had_prev_th = os.path.exists(themes_prev)
     themes = theme_changes(themes, themes_prev)
     if not themes.empty:
-        themes.drop(columns="spark").to_csv(os.path.join(a.out, "themes.csv"), index=False)
         themes.drop(columns="spark").to_csv(themes_prev, index=False)
     crypto = {}
     if not a.no_crypto:
         print("Downloading crypto data (Hyperliquid perps) ...")
         cdata = demo_crypto(a.seed) if a.demo else load_crypto(a.out)
-        crypto = build_crypto(cdata, os.path.join(a.out, "crypto_oi.csv"))
+        crypto = build_crypto(cdata, dpath(a.out, "crypto_oi.csv"))
         if crypto:
-            crypto["coins"].to_csv(os.path.join(a.out, "crypto_coins.csv"))
-            crypto["sectors"].drop(columns="spark", errors="ignore").to_csv(os.path.join(a.out, "crypto_sectors.csv"), index=False)
+            crypto["coins"].to_csv(dpath(a.out, "crypto_coins.csv"))
+            crypto["sectors"].drop(columns="spark", errors="ignore").to_csv(dpath(a.out, "crypto_sectors.csv"), index=False)
     extras = {"events": upcoming_events(), "bets": bets, "scorecard": scorecard, "news": news, "earnings": earnings,
               "monitor": monitor, "options": opts, "scan": scan_stats, "ext": ext,
-              "themes": themes, "themes_prev": had_prev_th, "crypto": crypto}
-    page = render(df, R, exits, asof, a.demo, sparks, had_prev, extras)
-    for path in (report, os.path.join(a.out, "latest_report.html")) + ((os.path.join(a.out, "index.html"),) if a.site else ()):
+              "themes": themes, "themes_prev": had_prev_th, "crypto": crypto, "sectors": sectors,
+              "ipos_html": ipos_html(ipos), "positions_html": pos_html,
+              "radar_html": radar_html(radar_I, radar_S, set(df[df.best_idea | df.next_up].ticker) if not df.empty else set())}
+    if not radar_I.empty:
+        radar_I.to_csv(os.path.join(data_dir, "radar_industries.csv"), index=False)
+    page = tabify(render(df, R, exits, asof, a.demo, sparks, had_prev, extras),
+                  f"Generated {dt.datetime.now(NY_TZ).astimezone(ZoneInfo('Asia/Hong_Kong')):%a %d %b %H:%M} Hong Kong time"
+                  + (" · ⚠ some data sources failed, see the Markets tab" if R.get("proxy_notes") else ""))
+    for path in (report, os.path.join(a.out, "index.html" if a.site else "latest_report.html")):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(page)
     wl, al = write_tradingview(df, a.out)
-    with open(os.path.join(a.out, "regime.json"), "w") as fh:
+    with open(dpath(a.out, "regime.json"), "w") as fh:
         json.dump({k: v for k, v in R.items() if k != "conditions"} | {"conditions": [c[:4] for c in R["conditions"]]}, fh, indent=1, default=str)
     q = df[df.qualifies]
     print(f"\nRegime: {R['label']} ({R['score']:+.2f}) · {len(q)} qualifying ideas · "
