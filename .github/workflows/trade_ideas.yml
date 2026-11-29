@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install packages
-        run: pip install yfinance pandas numpy
+        run: pip install yfinance pandas numpy cryptography
 
       - name: Run the engine
         env:
@@ -37,12 +37,15 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
           ACCOUNT_SIZE: ${{ vars.ACCOUNT_SIZE || '100000' }}
+          POSITIONS: ${{ secrets.POSITIONS }}
+          POSITIONS_PASSWORD: ${{ secrets.POSITIONS_PASSWORD }}
+          REGIME_MODEL: ${{ vars.REGIME_MODEL || 'auto' }}
           CHECK: ${{ github.event.inputs.check }}
           SCHED: ${{ github.event.schedule }}
         shell: bash
         run: |
           set -o pipefail
-          mkdir -p docs
+          mkdir -p docs/data
           {
           if [ "$SCHED" = "40 12 * * 1-5" ] || [ "$SCHED" = "40 13 * * 1-5" ]; then
             python trade_ideas.py --out docs --premarket
@@ -54,18 +57,19 @@ jobs:
           else
             python trade_ideas.py --out docs --site
           fi
-          } 2>&1 | tee docs/last_run.log
+          } 2>&1 | tee docs/data/last_run.log
 
       - name: Keep only the last 20 dated reports
         if: always()
         run: |
-          ls -t docs/trade_ideas_*.html 2>/dev/null | tail -n +21 | xargs -r rm -f
-          ls -t docs/ideas_*.csv 2>/dev/null | tail -n +21 | xargs -r rm -f
+          ls -t docs/history/trade_ideas_*.html 2>/dev/null | tail -n +21 | xargs -r rm -f
+          ls -t docs/history/ideas_*.csv 2>/dev/null | tail -n +21 | xargs -r rm -f
 
       - name: Save results to the repo (also when the run fails, so the log is kept)
         if: always()
         run: |
-          echo "Finished: $(date -u '+%F %T') UTC · job status: ${{ job.status }}" >> docs/last_run.log
+          mkdir -p docs/data
+          echo "Finished: $(date -u '+%F %T') UTC · job status: ${{ job.status }}" >> docs/data/last_run.log
           git config user.name "trade-ideas-bot"
           git config user.email "trade-ideas-bot@users.noreply.github.com"
           git add -A docs
