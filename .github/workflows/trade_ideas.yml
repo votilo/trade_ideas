@@ -39,6 +39,7 @@ jobs:
           ACCOUNT_SIZE: ${{ vars.ACCOUNT_SIZE || '100000' }}
           POSITIONS: ${{ secrets.POSITIONS }}
           POSITIONS_PASSWORD: ${{ secrets.POSITIONS_PASSWORD }}
+          RULES: ${{ vars.RULES || 'v1' }}
           REGIME_MODEL: ${{ vars.REGIME_MODEL || 'auto' }}
           CHECK: ${{ github.event.inputs.check }}
           SCHED: ${{ github.event.schedule }}

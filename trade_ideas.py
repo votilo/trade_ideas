@@ -183,6 +183,15 @@ CROSS_BUFFER = 0.25                # a 50-day cross counts on a close >= 0.25 AT
 RISK_PER_IDEA = 0.01      # suggested risk per idea: 1% of capital lost if the stop is hit
 TOP_N = {"ON": 6, "NEUTRAL": 4, "OFF": 3}   # how many "best ideas" to concentrate in, by regime
 ACCOUNT_SIZE = float(os.environ.get("ACCOUNT_SIZE", 100_000))
+# Rule set. v1 = the frozen baseline (branch v1-frozen). v2 = the version built after the first backtest review:
+#   regime as a risk budget (no best ideas against it, half risk in NEUTRAL), CONFIRMED before FRESH, earnings facts
+#   counted as one group, volatility-capped position size, and expected value (from the backtest's walk-forward
+#   outcome table) instead of the 3:1 gate. Both are kept so the backtest can compare them on the same data.
+RULES = os.environ.get("RULES", "v1").lower()
+EARN_GROUP_CAP = 2.0       # v2: EPS revisions, ratings, revenue, margins and forward EPS together count as at most 2 facts
+VOL_BUDGET = 0.05          # v2: one position may add at most 5% of the account in annualised volatility
+REGIME_RISK = {"with": 1.0, "neutral": 0.5, "against": 0.0}   # v2 risk multiplier for best ideas
+EV_TABLE: dict = {}        # v2: outcome table written by backtest.py (docs/data/ev_table.json)
 # Broad stock scan: every NYSE/Nasdaq listing (incl. ADRs) that passes these filters, on top of the core list.
 SCAN = {"exchanges": ("NYSE", "Nasdaq"), "min_price": 5.0, "min_dollar_vol": 20e6,   # 50-day average $ traded
         "shortlist": 200}                                                            # names that get the slow data
@@ -1098,12 +1107,25 @@ def relative_strength(t: str, prices: dict) -> float | None:
         return None
     return float(a_.iloc[-1] / a_.iloc[-RS_DAYS - 1] - b_.iloc[-1] / b_.iloc[-RS_DAYS - 1])
 
+EARN_LABELS = ("Next-year EPS", "Analyst ratings", "Revenue growth", "Operating margin", "Forward EPS")
+
+def cap_earnings_group(E: list[dict]) -> list[dict]:
+    """v2: the earnings facts mostly measure one thing (the business improving), so together they weigh at most EARN_GROUP_CAP."""
+    g = [e for e in E if e["label"].startswith(EARN_LABELS)]
+    tot = sum(e.get("w", 1.0) for e in g)
+    if tot <= EARN_GROUP_CAP:
+        return E
+    k = EARN_GROUP_CAP / tot
+    return [({**e, "w": e.get("w", 1.0) * k} if e["label"].startswith(EARN_LABELS) else e) for e in E]
+
 def score_thesis(E: list[dict], driver: str):
     """Direction and conviction from evidence only (weighted: the liquidity inputs share one weight of 3).
     Each fact counts by its strength (0.3-1.0), so 100 needs 4 agreeing facts that are all very strong (5 for single stocks).
     Returns (dir, conviction, n_for, n_against, w_for)."""
     if not E:
         return 0, 0.0, 0, 0, 0.0
+    if RULES == "v2":
+        E = cap_earnings_group(E)
     W = sum(e.get("w", 1.0) for e in E)
     mv = sum(e["vote"] * e.get("w", 1.0) for e in E) / W
     d = sgn(mv, 0.2)
@@ -1257,9 +1279,17 @@ def build_ideas(prices, macro, funds, R, extra: list | None = None):
     tr = df.apply(tradability, axis=1)
     df["tradable"], df["trade_flags"] = [x[0] for x in tr], [x[1] for x in tr]
     df["earn_days"] = df.ticker.map(lambda t: (EARNINGS_DATES[t] - dt.date.today()).days if t in EARNINGS_DATES else np.nan)
-    best = build_book(df[qualifies & df.state.isin(["FRESH", "CONFIRMED"])], prices, TOP_N[R["label"]], new_only=True)
-    df["best_idea"] = df.ticker.isin(best)
-    nxt = build_book(df[qualifies & (df.state == "EARLY")], prices, 4, cap_class=False, exclude=set(best))
+    add_fit_and_ev(df, R)
+    if RULES == "v2":
+        ok_ = qualifies & (df.regime_fit != "against")
+        fresh_ok = (df.state == "FRESH") & (pd.to_numeric(df.days_since, errors="coerce").fillna(0) >= 5)
+        best = build_book(df[ok_ & ((df.state == "CONFIRMED") | fresh_ok)], prices, TOP_N[R["label"]], new_only=True)
+        df["best_idea"] = df.ticker.isin(best)
+        nxt = build_book(df[ok_ & (df.state == "EARLY")], prices, 4, cap_class=False, exclude=set(best))
+    else:
+        best = build_book(df[qualifies & df.state.isin(["FRESH", "CONFIRMED"])], prices, TOP_N[R["label"]], new_only=True)
+        df["best_idea"] = df.ticker.isin(best)
+        nxt = build_book(df[qualifies & (df.state == "EARLY")], prices, 4, cap_class=False, exclude=set(best))
     df["next_up"] = df.ticker.isin(nxt)
     # strongest ideas that go against the regime (shown separately, never forced into the book)
     side_against = "LONG" if R["label"] == "OFF" else ("SHORT" if R["label"] == "ON" else None)
@@ -1948,6 +1978,85 @@ def apply_upside(df: pd.DataFrame):
         df[col] = [o.get(col) for o in out]
     df["room_to_extreme"], df["r_multiple"] = df["upside"], df["payoff"]       # options plan + ranking use these
 
+
+# ============================================================================ v2: regime fit + expected value
+def regime_fit(direction: str, label: str) -> str:
+    if label == "NEUTRAL": return "neutral"
+    return "with" if (direction == "LONG") == (label == "ON") else "against"
+
+def vol_bucket(rv) -> str:
+    if rv is None or pd.isna(rv): return "mid"
+    return "low" if rv < 0.25 else ("mid" if rv < 0.50 else "high")      # fixed cut-offs, not fitted
+
+def tgt_bucket(up, rv) -> str:
+    """Base-target distance in 3-month standard deviations."""
+    if up is None or rv is None or pd.isna(up) or pd.isna(rv) or rv <= 0: return "na"
+    z = up / (rv * math.sqrt(63 / 252))
+    return "near" if z < 0.75 else ("mid" if z < 1.5 else "far")
+
+def state_group(st: str) -> str:
+    return st if st in ("CONFIRMED", "FRESH", "EARLY") else "other"
+
+def ev_keys(direction, fit, state, up, rv) -> list[str]:
+    k1 = f"{direction}|{fit}"; k2 = f"{k1}|{state_group(state)}"; k3 = f"{k2}|{tgt_bucket(up, rv)}|{vol_bucket(rv)}"
+    return ["all", k1, k2, k3]
+
+EV_SHRINK = 50          # each level is pulled toward its parent as if the parent had 50 extra trades
+
+def ev_estimate(table: dict, keys: list[str]) -> dict | None:
+    """Hierarchical shrinkage: probabilities of target first / stop first / neither, and the average time-exit return."""
+    cells = table.get("cells", {})
+    est = None; n_used = 0; sd = None
+    for k in keys:
+        c = cells.get(k)
+        if est is None:
+            if not c: return None
+            est = {m: c[m] for m in ("pT", "pS", "pN", "rN")}; n_used = c["n"]; sd = c["sd"]; continue
+        if not c: continue
+        w = c["n"] / (c["n"] + EV_SHRINK)
+        est = {m: w * c[m] + (1 - w) * est[m] for m in est}
+        n_used = c["n"]; sd = c["sd"]
+    est["n"], est["sd"] = n_used, sd
+    return est
+
+def trade_cost(asset_class: str, dollar_vol, direction: str, days: int = 63) -> float:
+    """Round trip cost estimate as a fraction: spread/impact by liquidity, plus borrow for stock shorts."""
+    if asset_class == "Stocks":
+        dv = dollar_vol if dollar_vol is not None and not pd.isna(dollar_vol) else 0
+        side = 0.0005 if dv >= 1e8 else (0.0015 if dv >= 2e7 else 0.0030)
+        borrow = 0.01 * days / 252 if direction == "SHORT" else 0.0
+        return 2 * side + borrow
+    return 2 * 0.0003
+
+def add_fit_and_ev(df: pd.DataFrame, R: dict):
+    df["regime_fit"] = [regime_fit(d, R["label"]) if d in ("LONG", "SHORT") else "" for d in df.direction]
+    for col in ("ev", "ev_cons", "p_target", "p_stop", "ev_n"):
+        df[col] = np.nan
+    if not EV_TABLE: return
+    for i, r in df.iterrows():
+        if r.direction not in ("LONG", "SHORT") or pd.isna(r.get("upside")) or pd.isna(r.get("risk_pct")): continue
+        e = ev_estimate(EV_TABLE, ev_keys(r.direction, r.regime_fit, r.state, r.upside, r.rv))
+        if not e: continue
+        cost = trade_cost(r.asset_class, r.get("dollar_vol"), r.direction)
+        val = e["pT"] * r.upside - e["pS"] * r.risk_pct + e["pN"] * e["rN"] - cost
+        df.at[i, "ev"], df.at[i, "p_target"], df.at[i, "p_stop"], df.at[i, "ev_n"] = val, e["pT"], e["pS"], e["n"]
+        df.at[i, "ev_cons"] = val - (e["sd"] or 0) / math.sqrt(e["n"] + EV_SHRINK)      # safety margin: one standard error
+
+def load_ev_table(out_dir: str):
+    p = dpath(out_dir, "ev_table.json")
+    EV_TABLE.clear()
+    try:
+        EV_TABLE.update(json.load(open(p)))
+    except Exception:
+        pass
+
+def position_notional_cap(rv) -> float:
+    """v2: notional cap = the smaller of 25% of the account and the volatility budget."""
+    cap = TRADE["max_notional"]
+    if RULES == "v2" and rv is not None and not pd.isna(rv) and rv > 0:
+        cap = min(cap, VOL_BUDGET / rv)
+    return cap
+
 # ============================================================================ tradability + book construction
 EARNINGS_DATES: dict = {}            # ticker -> next earnings date (filled from Finnhub before building ideas)
 TRADE = {"long_min_price": 5.0, "long_min_cap": 3e8, "short_min_price": 10.0, "short_min_cap": 2e9,
@@ -1976,15 +2085,26 @@ def tradability(r) -> tuple[bool, str]:
 
 def build_book(cands: pd.DataFrame, prices: dict, n: int, cap_class: bool = True, exclude: set | None = None,
                new_only: bool = False) -> list[str]:
-    """Pick ideas like a portfolio: tradable, best conviction first, max per asset class, one per industry,
-    not highly correlated with ideas already picked, and no fresh entry just before earnings."""
+    """Pick ideas like a portfolio: tradable, best first, max per asset class, one per industry,
+    not highly correlated with ideas already picked, and no fresh entry just before earnings.
+    v1: needs 3:1 asymmetry, ranked by conviction. v2 with an outcome table: needs a positive expected value after a
+    safety margin, ranked by that value per unit of volatility. v2 without a table falls back to the v1 gate."""
     c = cands[cands.tradable].copy()
-    c = c[c.payoff.notna() & (c.payoff >= TRADE["min_payoff"])]          # asymmetric: at least 3:1 upside vs downside
+    use_ev = RULES == "v2" and EV_TABLE and "ev_cons" in c
+    if use_ev:
+        c = c[c.ev_cons.notna() & (c.ev_cons > 0)]
+    else:
+        c = c[c.payoff.notna() & (c.payoff >= TRADE["min_payoff"])]          # asymmetric: at least 3:1 upside vs downside
     if exclude: c = c[~c.ticker.isin(exclude)]
     if new_only:
         c = c[~(c.earn_days.notna() & (c.earn_days >= 0) & (c.earn_days <= TRADE["earn_buffer_days"]))]
-    c["o"] = c.state.map(STATE_ORDER); c["rr"] = c.r_multiple.fillna(0)
-    c = c.sort_values(["conviction", "o", "rr"], ascending=[False, True, False])
+    if RULES == "v2":
+        c["o"] = c.state.map({"CONFIRMED": 0, "FRESH": 1, "EARLY": 2}).fillna(3)
+        c["key"] = (c.ev_cons / c.rv.clip(lower=0.05)) if use_ev else c.conviction
+        c = c.sort_values(["key", "o"], ascending=[False, True])
+    else:
+        c["o"] = c.state.map(STATE_ORDER); c["rr"] = c.r_multiple.fillna(0)
+        c = c.sort_values(["conviction", "o", "rr"], ascending=[False, True, False])
     picked, per, inds, rets = [], {}, set(), {}
     for _, r in c.iterrows():
         if cap_class and per.get(r.asset_class, 0) >= CLASS_CAP.get(r.asset_class, 2): continue
@@ -2410,8 +2530,20 @@ def v2_regime(m: dict, base: dict) -> dict:
     out = dict(base)
     out.update(score=score, label=str(last_.v2_label), conditions=conds, model="v2",
                history=[float(x) for x in hist.values], history_v1=[float(x) for x in P["v1"].iloc[-26:].values],
-               trend=float(score - P["v2"].dropna().iloc[-5]) if len(P["v2"].dropna()) > 5 else None)
+               trend=float(score - P["v2"].dropna().iloc[-5]) if len(P["v2"].dropna()) > 5 else None,
+               d13=float(score - P["v2"].dropna().iloc[-14]) if len(P["v2"].dropna()) > 14 else None)
     return out
+
+def liquidity_momentum_html(R: dict) -> str:
+    """Direction of travel: the 13-week change of the v2 score, and a turning-point watch. Shown, not yet used in the rules
+    (the backtest tests whether the change predicts better than the level)."""
+    d = R.get("d13")
+    if d is None or pd.isna(d): return ""
+    lab = R.get("v2_label", R["label"]) if R.get("model") != "v2" else R["label"]
+    turn = ("<b style='color:#3ecf8e'>Turning-point watch: still OFF but improving fast</b>" if lab == "OFF" and d >= 0.25 else
+            "<b style='color:#ff6b6b'>Turning-point watch: still ON but deteriorating fast</b>" if lab == "ON" and d <= -0.25 else "")
+    return (f"<p class='mut' style='margin:4px 0'>Direction of travel: {d:+.2f} over 13 weeks "
+            f"({'improving' if d > 0.05 else 'deteriorating' if d < -0.05 else 'flat'}). {turn}</p>")
 
 def regime_backtest(m: dict, px: dict) -> dict:
     """Weekly since 2006: forward 1-month and 3-month returns of SPY / QQQ / BTC by regime, for v1 and v2."""
@@ -2573,6 +2705,11 @@ def position_rows(P: pd.DataFrame, prices: dict, df: pd.DataFrame) -> list[dict]
             act, lvl = "Thesis now points the other way: review / exit", "bad"
         elif not thesis_ok:
             act, lvl = "Thesis no longer qualifies: tighten the stop or exit", "warn"
+        elif idea is not None and RULES == "v2" and idea.get("regime_fit") == "against":
+            act, lvl = "The liquidity regime has turned against this position: cut size or exit", "warn"
+        elif (np.busday_count(ed.date(), c.index[-1].date()) >= 30 and (prog is None or prog < 0.25)
+              and not (tb and side * (last_ - tb) >= 0)):
+            act, lvl = "Time stop: 30 trading days and under a quarter of the way to target. The thesis isn't working yet: consider exiting", "warn"
         elif ts and side * (last_ - ts) >= 0:
             act, lvl = f"Stretch target {fmt_price(ts)} reached: the asymmetry is used up, take most of the profit and trail the rest", "go"
         elif tb and side * (last_ - tb) >= 0:
@@ -2816,14 +2953,17 @@ def build_pitch(r, R: dict, prices: dict, df: pd.DataFrame, opt: dict | None, ea
     if r.state == "EARLY":
         mind.append(f"No close {'above' if d > 0 else 'below'} {fmt_price(entry)} within about 4 weeks: the setup has gone stale")
     # implementation
-    units = (ACCOUNT_SIZE * RISK_PER_IDEA) / abs(entry - stop) if entry != stop else 0
-    capped = units * entry > TRADE["max_notional"] * ACCOUNT_SIZE
+    rmult = REGIME_RISK.get(r.get("regime_fit"), 1.0) if RULES == "v2" else 1.0
+    risk_b = RISK_PER_IDEA * (rmult or 1.0)
+    units = (ACCOUNT_SIZE * risk_b) / abs(entry - stop) if entry != stop else 0
+    ncap = position_notional_cap(r.get("rv"))
+    capped = units * entry > ncap * ACCOUNT_SIZE
     if capped:
-        units = TRADE["max_notional"] * ACCOUNT_SIZE / entry
+        units = ncap * ACCOUNT_SIZE / entry
     impl = [f"Size: {units:,.0f} {'shares' if r.asset_class == 'Stocks' else 'units'} ≈ {fmt_cap_plain(units * entry)} notional "
             f"({units * entry / ACCOUNT_SIZE:.0%} of {fmt_cap_plain(ACCOUNT_SIZE)})"
-            + (f": capped at {TRADE['max_notional']:.0%} of the account, so the stop costs {units * abs(entry - stop) / ACCOUNT_SIZE:.1%} instead of 1%"
-               if capped else ", so the stop costs 1% of the account")]
+            + (f": capped at {ncap:.0%} of the account{' (volatility budget)' if ncap < TRADE['max_notional'] else ''}, so the stop costs {units * abs(entry - stop) / ACCOUNT_SIZE:.1%} instead of {risk_b:.1%}"
+               if capped else f", so the stop costs {risk_b:.1%} of the account" + (" (half risk: the regime is NEUTRAL)" if rmult == 0.5 else ""))]
     if opt and opt.get("kind"):
         impl.append(f"Options alternative: {opt['kind']} on {opt['und']}, {opt['dte']} days, max loss ${opt['max_loss']:,.0f} per contract"
                     + (f", {opt['contracts']} contract{'s' if opt['contracts'] != 1 else ''} within the 1% budget" if opt.get("contracts") else "")
@@ -2867,7 +3007,9 @@ def build_pitch(r, R: dict, prices: dict, df: pd.DataFrame, opt: dict | None, ea
                 f"neither in 3 months {odds['p_time']:.0%}); it breaks even at a {be:.0%} hit rate." if odds and be else "")
     text = (f"{verb} {r['name']} ({r.ticker}) {how}. The case: {case_txt}{reg_txt}. {why_now} "
             f"Risk {risk:.1%} (stop {fmt_price(stop)}) to make {room:.0%} (base target {fmt_price(target)}, from {basis or 'volatility'}), "
-            f"{up_s:.0%} in the stretch case: {G:.1f} : 1.{odds_txt}")
+            f"{up_s:.0%} in the stretch case: {G:.1f} : 1.{odds_txt}"
+            + (f" Similar past trades (backtest, {int(r.ev_n)} comparable): {r.p_target:.0%} reached the target first, {r.p_stop:.0%} the stop; "
+               f"expected value after costs {r.ev:+.1%}, {r.ev_cons:+.1%} after a safety margin." if pd.notna(r.get("ev")) else ""))
     return {"text": text, "case": pro, "con": con, "regime_lines": regime_lines, "why_now": why_now, "priced": priced, "cats": cats,
             "risks": risks, "mind": mind, "impl": impl, "checks": checks, "grade": grade, "odds": odds, "be": be, "G": G,
             "target": target, "stretch": stretch, "up_s": up_s, "basis": basis, "risk": risk, "room": room, "vol_src": vol_src, "hist": hist, "tags": r.get("tags")}
@@ -4068,6 +4210,7 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
     h.append("<h2 id='regime'>2 · Liquidity regime</h2><div class='card'>"
              + ("<p class='mut'>⚠ FRED unreachable — using market proxies: " + esc("; ".join(R.get('proxy_notes', []))) + "</p>" if R.get('proxy_notes') else "")
              + f"<div class='row' style='gap:12px;align-items:baseline'><span class='big {R['label']}'>{R['label']}</span><span>score {R['score']:+.2f}{trend_txt}</span></div>"
+             + liquidity_momentum_html(R)
              + (f"<div>{regime_history_svg(hist)}<div class='mut' style='font-size:11px'>last 6 months, weekly (dashed line = 0)</div></div>" if hist else "")
              + f"<p class='mut'>Model in use: <b>{'v2 · 10 graded inputs' if mdl == 'v2' else 'v1 · 6 yes/no votes'}</b>"
              + (f" ({esc(R['backtest'].get('why', ''))})" if R.get("backtest") else " (backtest pending)") + (f". The other model: {other}." if other else ".") + "</p>"
@@ -4118,9 +4261,16 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
     if extras.get("crypto") is not None:
         h.append(crypto_section(extras.get("crypto"), 5, evs))
     # ---------- 3 best ideas
-    h.append("<h2 id='best'>6 · Best ideas: thesis strong and price confirming</h2><p class='mut'>Built like a book: FRESH or CONFIRMED only, "
-             "tradable (shorts: $2bn+, $10+, short interest under 15%), one per industry, not highly correlated with each other, no new entry "
-             "in the 3 days before earnings; ranked by conviction. Each card has a full pitch.</p>")
+    h.append("<h2 id='best'>6 · Best ideas: thesis strong and price confirming</h2>"
+             + validation_banner()
+             + ("<p class='mut'>Built like a book (rules v2): goes with the liquidity regime (half risk when NEUTRAL, none against it), CONFIRMED first "
+                "(FRESH only after 5 days), tradable, one per industry, not highly correlated, no new entry in the 3 days before earnings; "
+                + ("only trades whose expected value stays positive after costs and a safety margin, ranked by that value per unit of volatility. "
+                   if EV_TABLE else "3:1 asymmetry until the backtest's outcome table exists, ranked by conviction. ")
+                + "Each card has a full pitch.</p>" if RULES == "v2" else
+                "<p class='mut'>Built like a book: FRESH or CONFIRMED only, "
+                "tradable (shorts: $2bn+, $10+, short interest under 15%), one per industry, not highly correlated with each other, no new entry "
+                "in the 3 days before earnings; ranked by conviction. Each card has a full pitch.</p>"))
     if not best.empty and PITCH.get(best.iloc[0].ticker):
         r0 = best.iloc[0]
         h.append(f"<div class='card toppitch'><div class='mut' style='font-size:12px;text-transform:uppercase;letter-spacing:.05em'>Top pitch today</div>"
@@ -4218,6 +4368,12 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
 
 
 # ============================================================================ the rules (last tab)
+def validation_banner() -> str:
+    """Honest status line from the latest backtest summary, if there is one."""
+    msg = ("<b>Not yet validated.</b> The year-end backtest found no proven edge in the best-idea picks (they did worse than random picks "
+           "with the same rules). Treat these as research ideas, not signals, until the monthly backtest and the live scorecard say otherwise.")
+    return f"<div class='card' style='border-left:3px solid #f5c451'><p style='margin:0'>⚠ {msg} <a href='backtest/'>Backtest ↗</a></p></div>"
+
 def rules_html(R: dict) -> str:
     """Every rule the engine uses, written from the live settings so the page can't drift from the code."""
     T_ = TRADE; act = R.get("model", "v1")
@@ -4285,6 +4441,17 @@ def rules_html(R: dict) -> str:
                f"Slots by regime: ON {TOP_N['ON']}, NEUTRAL {TOP_N['NEUTRAL']}, OFF {TOP_N['OFF']}.",
                "<b>Next up</b>: the best EARLY ideas (up to 4), same filters, act only on the trigger. "
                "<b>Against the regime</b>: up to 3 ideas with conviction ≥ 65 that fight the backdrop, shown but never forced into the book."])),
+           step(f"7b · Rules v2 ({'in use' if RULES == 'v2' else 'built, not yet in use'})", ul([
+               "Built after the first backtest review. v1 stays frozen (branch v1-frozen) so both can be compared on the same history.",
+               "<b>Regime as a risk budget</b>: best ideas only with the liquidity regime; when NEUTRAL at half risk; never against it.",
+               "<b>Timing</b>: CONFIRMED first; FRESH only once the cross is 5+ trading days old (FRESH was the worst state in the backtest).",
+               f"<b>Earnings facts counted once</b>: EPS revisions, ratings, revenue, margins and forward EPS together weigh at most {EARN_GROUP_CAP:.0f} facts.",
+               "<b>Expected value instead of 3:1</b>: from the backtest, how often similar past trades (same direction, regime fit, timing state, target distance "
+               "in standard deviations and volatility band) hit the target first, the stop first or neither. EV = those odds × the payoffs − costs "
+               "(spread by liquidity, borrow for shorts), minus one standard error as a safety margin. Must be positive; ranked by EV per unit of volatility.",
+               f"<b>Size</b>: 1% risk (0.5% when NEUTRAL), notional capped at the smaller of {TRADE['max_notional']:.0%} and {VOL_BUDGET:.0%} ÷ annual volatility.",
+               "<b>Exits</b>: also when the regime turns against the position, or after 30 trading days with under a quarter of the move to target (time stop).",
+               "<b>Liquidity direction of travel</b> (13-week change) is shown on the Markets tab but not used until the backtest shows it adds information."])),
            step("8 · Pitch and grade", ul([
                "Each best / next-up idea gets a written pitch: the case, why now, what's priced in, 3-month scenarios with market-implied odds "
                "(no-drift simulation using options-implied or realised volatility), catalysts, risks, what would change the view, and how to put it on.",
@@ -4294,7 +4461,8 @@ def rules_html(R: dict) -> str:
                "<b>Get out</b>: a previous best or next-up idea that no longer qualifies, flips direction or closes beyond its stop.",
                "<b>Your positions</b> (private, encrypted): exit on the stop or a broken thesis; partial profits at the base target; most of it at the stretch target.",
                "<b>Scorecard</b>: every idea is logged and marked to market at 1 and 3 months, by conviction band, grade and setup.",
-               "<b>Backtest</b>: ideas rebuilt at each of the last 20 year-ends with only the data available then. "
+               "<b>Backtest</b>: ideas rebuilt at every month-end since 2006 with only the data available then, traded with next-open entry, "
+               "gap-aware stops and costs; v1 and v2 rules compared against matched random picks, judged by tests written down before the run. "
                "<a href='backtest/'>Open the backtest ↗</a>"])),
            "<p class='mut' style='font-size:11px'>Generated from data, not investment advice.</p></div>"]
     return "".join(out)
@@ -4673,12 +4841,16 @@ def main():
             pass
         if R2:
             R["v2_score"], R["v2_label"], R["history"], R["trend_v2"] = R2["score"], R2["label"], R2.get("history"), R2.get("trend")
+            R["d13"] = R2.get("d13")
             R["history_v1"] = R2.get("history_v1")
             hv = R2.get("history_v1") or []
             R["trend"] = (hv[-1] - hv[-5]) if len(hv) > 5 else None
     R["backtest"], R["active_model"] = B, R.get("model", "v1")
     sectors = build_sectors(prices)
     EARNINGS_DATES.clear(); EARNINGS_DATES.update(locals().get("earnings", {}) or {})
+    load_ev_table(a.out)
+    print(f"Rules: {RULES}" + (f" · outcome table trained to {EV_TABLE.get('trained_to')} ({EV_TABLE.get('n_trades')} trades)" if EV_TABLE else
+                              (" · no outcome table yet (run the backtest), using the v1 gate" if RULES == "v2" else "")))
     df, sparks = build_ideas(prices, macro, funds, R, extra)
     if df.empty:
         sys.exit("No usable price data — check your internet connection or yfinance version.")

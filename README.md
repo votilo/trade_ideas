@@ -356,26 +356,35 @@ Symbols are converted from Yahoo format (for example `0700.HK` → `HKEX:700`, `
 - The rules are a framework, not a proven system. They haven't been backtested as a stock-selection system. The earlier macro backtest only supports the liquidity and trend parts.
 - This is a research tool, not investment advice.
 
-## Year-end backtest
+## Backtest (monthly, v1 vs v2 rules)
 
-`backtest.py` checks whether the engine would have worked. At each of the last 20 year-ends it rebuilds the ideas using only data available that day:
+`backtest.py` rebuilds the ideas at **every month-end since 2006** using only the data available that day:
 - prices up to that date;
 - FRED data shifted by its publication lag;
 - SEC filings filed by then;
 - CFTC reports released by then;
 - the liquidity regime as it read that week.
 
-It then follows every pick in two ways:
-- **as a trade:** exit on a daily close beyond the stop, at the base target, or after 3 months;
-- **as a 12-month hold:** compared with the S&P 500.
+It then trades them realistically:
+- entry at the next open;
+- stops and targets checked on daily highs and lows (a gap fills at the open; if both are touched in one day, the stop counts);
+- costs by liquidity, plus borrow on stock shorts.
 
-It also runs random picks with the same dates, directions and stop/target distances, to show what the thesis adds beyond the trading rules.
+**What it reports:**
+- the **v1** book (frozen; branch `v1-frozen`) against the **v2** book;
+- random picks matched on date, direction and volatility band;
+- 95% ranges that resample whole months;
+- monthly rank correlation of each signal (conviction, asymmetry, expected value) with returns;
+- whether the liquidity score's level or its 13-week change predicts SPY/QQQ better.
 
-**Run it:** Actions → **Backtest** → Run workflow. It takes 1–3 hours the first time; later runs reuse the SEC download cache. Results go to `docs/backtest/` (open `/backtest/` on your Pages site). The files are `index.html`, `best_ideas.csv`, `all_qualifying.csv`, `years.csv`, `summary.json` and `run.log`.
+The tests and the decision rule are written to `docs/backtest/hypotheses.md` before the run. The backtest also writes `docs/data/ev_table.json`, the walk-forward outcome table the v2 rules use.
+
+**Run it:** Actions → **Backtest** → Run workflow (2–5 hours). The old year-end test is kept in `docs/backtest/yearend/`.
+
+**Switch the live rules:** set the repository variable `RULES` to `v2` (Settings → Secrets and variables → Actions → Variables). The default is `v1`.
 
 **Limits:**
-- Analyst revisions and targets, forward P/E, short interest, Finnhub ratings and insider buying can't be rebuilt point-in-time, so they're left out. Stock ideas therefore run on fewer facts than the live engine.
-- SEC data is thin before about 2010.
-- Today's listings only, so delisted companies are missing (survivorship bias: results lean optimistic).
-- No costs or slippage.
-- Settings are today's, and nothing is tuned.
+- Analyst, short-interest and insider data are left out (they can't be rebuilt point-in-time).
+- Delisted companies are missing (survivorship bias).
+- FRED data is the final revised version, not what was first published.
+- Book P&L is booked when trades close.
