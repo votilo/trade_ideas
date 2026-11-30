@@ -1,8 +1,8 @@
 ticker,underlying,structure,expiry,legs,net_premium,max_loss_per_contract,max_gain_per_contract,breakeven,contracts_for_1pct,iv,rv,vol,wait_for_trigger
-NKE,NKE,Bear put spread,2027-03-19,Buy 40 put / Sell 30 put,4.1,410.0,590.0,35.91,2,0.40581484284081787,0.44855999234251853,fair,True
-NN,NN,Bear put spread,2027-03-19,Buy 13 put / Sell 5 put,4.73,473.0,327.0,8.27,2,1.0929177159212897,1.0461174284659638,fair,False
-CALM,CALM,Long put,2027-02-19,Buy 75 put,8.55,855.0,unlimited,66.45,1,0.3988308952554984,0.45885681229605235,cheap,True
-TRLV,TRLV,Bear put spread,2027-01-15,Buy 10 put / Sell 5 put,1.73,172.0,328.0,8.28,5,0.9206104214871879,0.6642070062289891,rich,False
-MHO,MHO,Bear put spread,2027-01-15,Buy 140 put / Sell 110 put,4.3,430.0,2570.0,135.7,2,0.4041401119387144,0.4103830846024448,fair,True
-STNE,STNE,Long put,2027-01-15,Buy 8 put,0.35,35.0,unlimited,7.65,28,0.36231577558850847,0.6931331072670917,cheap,False
-LULU,LULU,Bear put spread,2027-03-19,Buy 120 put / Sell 85 put,15.5,1550.0,1950.0,104.5,0,0.5198901244962423,0.4936364760938894,fair,True
+XLE,XLE,Bear put spread,2027-02-19,Buy 65 put / Sell 45 put,4.7,470.0,1530.0,60.3,2,0.25738908768596347,0.28471918204544755,fair,True
+EMB,EMB,Bear put spread,2027-03-19,Buy 92 put / Sell 88 put,1.2,120.0,280.0,90.8,8,0.09605256711129695,0.07486398362854241,rich,False
+ESTA,ESTA,Bull call spread,2027-02-19,Buy 70 call / Sell 97.5 call,7.43,743.0,2008.0,77.42,1,0.629309915863935,0.5335046766707987,fair,True
+REAL,REAL,Long call,2027-02-19,Buy 12.5 call,1.02,102.0,unlimited,13.53,9,0.7187686333491564,0.8470409289451217,cheap,False
+JBTM,JBTM,Bull call spread,2027-01-15,Buy 120 call / Sell 165 call,7.85,785.0,3715.0,127.85,1,0.44993422212453144,0.3401356411546599,rich,True
+BTSG,BTSG,Long call,2027-02-19,Buy 65 call,5.9,590.0,unlimited,70.9,1,0.4654892447348085,0.5236117875167224,cheap,False
+ARLO,ARLO,Long call,2027-01-15,Buy 13 call,0.8,80.0,unlimited,13.8,12,0.5476350908616935,0.7736882228088325,cheap,True
