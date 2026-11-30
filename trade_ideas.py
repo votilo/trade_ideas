@@ -188,6 +188,10 @@ ACCOUNT_SIZE = float(os.environ.get("ACCOUNT_SIZE", 100_000))
 #   counted as one group, volatility-capped position size, and expected value (from the backtest's walk-forward
 #   outcome table) instead of the 3:1 gate. Both are kept so the backtest can compare them on the same data.
 RULES = os.environ.get("RULES", "v1").lower()
+# What the report does. "regime" (default since the monthly backtest): stock selection is switched off - it did not beat
+# random picks, and conviction ranked trades slightly backwards. Only the liquidity regime, its playbook, the markets
+# monitor, crypto and your positions are shown. "full" turns the idea engine back on (repository variable MODE=full).
+MODE = os.environ.get("MODE", "regime").lower()
 EARN_GROUP_CAP = 2.0       # v2: EPS revisions, ratings, revenue, margins and forward EPS together count as at most 2 facts
 VOL_BUDGET = 0.05          # v2: one position may add at most 5% of the account in annualised volatility
 REGIME_RISK = {"with": 1.0, "neutral": 0.5, "against": 0.0}   # v2 risk multiplier for best ideas
@@ -3113,19 +3117,21 @@ def tabify(page: str, stamp: str = "") -> str:
     mh = re.search(r"<details class='fold'><summary>How to read this report</summary>.*?</details>", today_lead, flags=re.S)
     if mh:
         how, today_lead = mh.group(0), today_lead.replace(mh.group(0), "")
-    bar = ("<nav class='tabs'>" + "".join(f"<a href='#{k}' data-tab='{k}'>{v}</a>" for k, v in TABS)
-           + "<a href='premarket.html' class='ext'>Pre-market ↗</a></nav>")
+    tabs_, tab_of_, today_ = (REGIME_TABS, REGIME_TAB_OF, REGIME_TODAY) if MODE == "regime" else (TABS, TAB_OF, TODAY_ORDER)
+    bar = ("<nav class='tabs'>" + "".join(f"<a href='#{k}' data-tab='{k}'>{v}</a>" for k, v in tabs_)
+           + ("" if MODE == "regime" else "<a href='premarket.html' class='ext'>Pre-market ↗</a>") + "</nav>")
     secs = []
-    for k, _ in TABS:
+    for k, _ in tabs_:
         if k == "today":
-            inner = today_lead + "".join(chunks.get(c, "") for c in TODAY_ORDER) + how
+            inner = today_lead + "".join(chunks.get(c, "") for c in today_) + how
         else:
-            inner = "".join(chunks[c] for c in ids if TAB_OF.get(c) == k)
+            inner = "".join(chunks[c] for c in ids if tab_of_.get(c) == k)
             if k == "score": inner += method
         secs.append(f"<section class='tab' id='tab-{k}'>{inner}</section>")
-    extra_ids = [c for c in ids if c not in TAB_OF]                               # anything new lands in All ideas
+    extra_ids = [c for c in ids if c not in tab_of_]                              # anything new lands in All ideas / Today
     if extra_ids:
-        secs[4] = secs[4].replace("</section>", "".join(chunks[c] for c in extra_ids) + "</section>")
+        j_ = 4 if MODE != "regime" else 0
+        secs[j_] = secs[j_].replace("</section>", "".join(chunks[c] for c in extra_ids) + "</section>")
     stamp_html = f"<div class='mut' style='font-size:12px'>{esc(stamp)}</div>" if stamp else ""
     return (top + stamp_html + bar + "".join(secs) + "<button id='totop' aria-label='Back to top'>↑</button>"
             + TAB_JS + "</div></body></html>")
@@ -4105,6 +4111,47 @@ def evidence_summary(r) -> str:
         out += f"<br><span class='no'>✗ {r.n_against}</span> {esc(con[:90])}"
     return out
 
+def regime_section(R: dict, evs: list, title: str) -> str:
+    """The liquidity regime card: reading, history, inputs, backtest, what's priced, upcoming events."""
+    h = []
+    mdl = R.get("model", "v1")
+    tr = R.get("trend")
+    trend_txt = ("" if tr is None else f" · <b style='color:{'#3ecf8e' if tr > 0.05 else '#ff6b6b' if tr < -0.05 else '#9aa0aa'}'>"
+                 f"{'improving' if tr > 0.05 else 'deteriorating' if tr < -0.05 else 'steady'}</b> ({tr:+.2f} in 4 weeks)")
+    other = (f"v1 (6 yes/no votes) reads {R['v1_label']} {R['v1_score']:+.2f}" if mdl == "v2" and "v1_score" in R else
+             f"v2 (10 graded inputs) reads {R['v2_label']} {R['v2_score']:+.2f}" if "v2_score" in R else "")
+    hist = R.get("history") if mdl == "v2" else (R.get("history_v1") or R.get("history"))
+    h.append(f"<h2 id='regime'>{title}</h2><div class='card'>"
+             + ("<p class='mut'>⚠ FRED unreachable — using market proxies: " + esc("; ".join(R.get('proxy_notes', []))) + "</p>" if R.get('proxy_notes') else "")
+             + f"<div class='row' style='gap:12px;align-items:baseline'><span class='big {R['label']}'>{R['label']}</span><span>score {R['score']:+.2f}{trend_txt}</span></div>"
+             + liquidity_momentum_html(R)
+             + (f"<div>{regime_history_svg(hist)}<div class='mut' style='font-size:11px'>last 6 months, weekly (dashed line = 0)</div></div>" if hist else "")
+             + f"<p class='mut'>Model in use: <b>{'v2 · 10 graded inputs' if mdl == 'v2' else 'v1 · 6 yes/no votes'}</b>"
+             + (f" ({esc(R['backtest'].get('why', ''))})" if R.get("backtest") else " (backtest pending)") + (f". The other model: {other}." if other else ".") + "</p>"
+             + "<table><tr><th>Input</th><th>Reading</th><th>Reads</th><th class='hide-m'>Why it matters</th></tr>")
+    for _, lab, val, vote, expl in R["conditions"]:
+        g_ = float(vote)
+        if abs(g_) < 0.05:
+            v = "<span class='mut'>neutral</span>" if val != "n/a" else "<span class='mut'>n/a</span>"
+        elif mdl == "v2":
+            n_ = 1 + int(min(abs(g_), 0.999) * 4)
+            v = (f"<span class='{'L' if g_ > 0 else 'S'}'>{'easy' if g_ > 0 else 'tight'}</span> "
+                 f"<span class='mut' style='font-size:11px'>{'▮' * n_}{'▯' * (4 - n_)} {g_:+.2f}</span>")
+        else:
+            v = "<span class='L'>easy</span>" if g_ > 0 else "<span class='S'>tight</span>"
+        h.append(f"<tr><td>{esc(lab)}</td><td class='n'>{esc(val)}</td><td>{v}</td><td class='mut hide-m'>{esc(expl)}</td></tr>")
+    h.append("</table>")
+    h.append(regime_backtest_html(R.get("backtest", {}), mdl))
+    if R.get("priced") is not None:
+        pr = R["priced"]
+        h.append(f"<p class='mut'>Already priced in: the 2-year yield is {pr:+.2f}pp versus Fed funds, so the market expects "
+                 f"{'cuts' if pr < 0 else 'hikes'} of about {abs(pr):.2f}pp over the next two years. A thesis that only repeats this has little edge.</p>")
+    if evs:
+        h.append("<p><b>Upcoming events:</b> " + " · ".join(
+            f"<span style='color:{'#f5c451' if k <= EVENT_WINDOW else 'inherit'}'>{esc(n)} {d_:%a %d %b} ({k}d)</span>" for d_, n, k in evs) + "</p>")
+    h.append("</div>")
+    return "".join(h)
+
 def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = None) -> str:
     extras = extras or {}
     evs = extras.get("events", [])
@@ -4200,42 +4247,7 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
     # ---------- 1 markets
     h.append(monitor_section(extras.get("monitor", []), 1, open_groups=("Global indices", "Rates", "Spreads")))
     # ---------- 2 regime
-    mdl = R.get("model", "v1")
-    tr = R.get("trend")
-    trend_txt = ("" if tr is None else f" · <b style='color:{'#3ecf8e' if tr > 0.05 else '#ff6b6b' if tr < -0.05 else '#9aa0aa'}'>"
-                 f"{'improving' if tr > 0.05 else 'deteriorating' if tr < -0.05 else 'steady'}</b> ({tr:+.2f} in 4 weeks)")
-    other = (f"v1 (6 yes/no votes) reads {R['v1_label']} {R['v1_score']:+.2f}" if mdl == "v2" and "v1_score" in R else
-             f"v2 (10 graded inputs) reads {R['v2_label']} {R['v2_score']:+.2f}" if "v2_score" in R else "")
-    hist = R.get("history") if mdl == "v2" else (R.get("history_v1") or R.get("history"))
-    h.append("<h2 id='regime'>2 · Liquidity regime</h2><div class='card'>"
-             + ("<p class='mut'>⚠ FRED unreachable — using market proxies: " + esc("; ".join(R.get('proxy_notes', []))) + "</p>" if R.get('proxy_notes') else "")
-             + f"<div class='row' style='gap:12px;align-items:baseline'><span class='big {R['label']}'>{R['label']}</span><span>score {R['score']:+.2f}{trend_txt}</span></div>"
-             + liquidity_momentum_html(R)
-             + (f"<div>{regime_history_svg(hist)}<div class='mut' style='font-size:11px'>last 6 months, weekly (dashed line = 0)</div></div>" if hist else "")
-             + f"<p class='mut'>Model in use: <b>{'v2 · 10 graded inputs' if mdl == 'v2' else 'v1 · 6 yes/no votes'}</b>"
-             + (f" ({esc(R['backtest'].get('why', ''))})" if R.get("backtest") else " (backtest pending)") + (f". The other model: {other}." if other else ".") + "</p>"
-             + "<table><tr><th>Input</th><th>Reading</th><th>Reads</th><th class='hide-m'>Why it matters</th></tr>")
-    for _, lab, val, vote, expl in R["conditions"]:
-        g_ = float(vote)
-        if abs(g_) < 0.05:
-            v = "<span class='mut'>neutral</span>" if val != "n/a" else "<span class='mut'>n/a</span>"
-        elif mdl == "v2":
-            n_ = 1 + int(min(abs(g_), 0.999) * 4)
-            v = (f"<span class='{'L' if g_ > 0 else 'S'}'>{'easy' if g_ > 0 else 'tight'}</span> "
-                 f"<span class='mut' style='font-size:11px'>{'▮' * n_}{'▯' * (4 - n_)} {g_:+.2f}</span>")
-        else:
-            v = "<span class='L'>easy</span>" if g_ > 0 else "<span class='S'>tight</span>"
-        h.append(f"<tr><td>{esc(lab)}</td><td class='n'>{esc(val)}</td><td>{v}</td><td class='mut hide-m'>{esc(expl)}</td></tr>")
-    h.append("</table>")
-    h.append(regime_backtest_html(R.get("backtest", {}), mdl))
-    if R.get("priced") is not None:
-        pr = R["priced"]
-        h.append(f"<p class='mut'>Already priced in: the 2-year yield is {pr:+.2f}pp versus Fed funds, so the market expects "
-                 f"{'cuts' if pr < 0 else 'hikes'} of about {abs(pr):.2f}pp over the next two years. A thesis that only repeats this has little edge.</p>")
-    if evs:
-        h.append("<p><b>Upcoming events:</b> " + " · ".join(
-            f"<span style='color:{'#f5c451' if k <= EVENT_WINDOW else 'inherit'}'>{esc(n)} {d_:%a %d %b} ({k}d)</span>" for d_, n, k in evs) + "</p>")
-    h.append("</div>")
+    h.append(regime_section(R, evs, "2 · Liquidity regime"))
     # ---------- 2 changes
     h.append("<h2 id='changes'>3 · What changed since the last run</h2>")
     if not had_prev:
@@ -4366,6 +4378,112 @@ def render(df, R, exits, asof, demo, sparks, had_prev, extras: dict | None = Non
     h.append("</div></body></html>")
     return "".join(h)
 
+
+
+# ============================================================================ regime-only mode
+REGIME_TABS = [("today", "Today"), ("markets", "Markets"), ("crypto", "Crypto"), ("score", "Rules & evidence")]
+REGIME_TAB_OF = {"positions": "today", "regime": "today", "playbook": "today", "markets": "markets", "crypto": "crypto"}
+REGIME_TODAY = ["regime", "playbook", "positions"]
+
+STANCE = {"ON": ("Risk-on", "#3ecf8e", "normal exposure to equities and crypto; don't short risk assets."),
+          "NEUTRAL": ("No signal", "#9aa0aa", "the regime isn't telling you anything: keep your normal allocation and don't fight the trend either way."),
+          "OFF": ("Defensive", "#ff6b6b", "cut exposure to equities, crypto and high-beta assets; no new longs there; keep dry powder.")}
+
+def playbook_html(R: dict, bt: dict | None) -> str:
+    """What the regime has meant historically, and what to do with it. Every number comes from the backtests."""
+    lab = R["label"]; name, col, what = STANCE[lab]
+    B = R.get("backtest") or {}
+    mdl = R.get("model", "v2")
+    bl = (B.get("models", {}).get(mdl, {}) or {}).get("by_label", {})
+    share = (B.get("models", {}).get(mdl, {}) or {}).get("share", {})
+    rows = ""
+    for L in ("ON", "NEUTRAL", "OFF"):
+        cells = ""
+        for t in ("SPY", "QQQ", "BTC-USD"):
+            x = bl.get(L, {}).get(t)
+            cells += (f"<td class='n'>{x['fwd3m']:+.1%}<br><span class='mut'>{x['up3m']:.0%} up</span></td>" if x else "<td class='n mut'>–</td>")
+        now = " style='outline:1px solid #f5c451'" if L == lab else ""
+        rows += (f"<tr{now}><td><span class='big {L}' style='font-size:13px'>{L}</span><br><span class='mut'>{share.get(L, 0):.0%} of weeks</span></td>"
+                 f"{cells}<td>{STANCE[L][0]}</td></tr>")
+    ag = ((bt or {}).get("overall", {}) or {}).get("Qualifying, against the regime", {})
+    wi = ((bt or {}).get("overall", {}) or {}).get("Qualifying, with the regime", {})
+    cross = (f"<li>Trades <b>against</b> the regime lost <b>{ag['mean']:+.1%}</b> on average over 3 months (95% range {ag['lo']:+.1%} to {ag['hi']:+.1%}, "
+             f"{ag['n']:,} trades); trades <b>with</b> it made {wi['mean']:+.1%} (range {wi['lo']:+.1%} to {wi['hi']:+.1%}). "
+             "This is the strongest finding: the regime tells you what <i>not</i> to do.</li>"
+             if ag.get("n") and wi.get("n") and ag.get("lo") is not None else "")
+    liq = ((bt or {}).get("liquidity", {}) or {}).get("SPY", {}).get("all", {})
+    lv = (f"<li>The level of the score has a modest link to the next 3 months of SPY (rank correlation {liq['level']:+.2f}); its recent change has none "
+          f"({liq['change']:+.2f}). So the turning-point watch is shown as context only.</li>" if liq.get("level") is not None else "")
+    return (f"<h2 id='playbook'>Playbook: what to do with the regime</h2>"
+            f"<div class='card' style='border-left:3px solid {col}'><p style='margin:0 0 6px'><b style='color:{col}'>{lab} · {name}:</b> {what}</p>"
+            "<p class='mut' style='margin:0'>Use it as a backdrop for your own positions and sizing, not as a buy/sell timer.</p></div>"
+            "<table class='mon'><tr class='hd'><th>Regime</th><th class='n'>SPY next 3m</th><th class='n'>QQQ next 3m</th><th class='n'>BTC next 3m</th><th>Stance</th></tr>"
+            + rows + "</table><p class='mut'>Average return over the following 3 months, weekly readings since "
+            + esc(str(B.get("start", "2006"))) + " (data lagged by publication delays). Today's row is outlined.</p>"
+            "<h3>What the evidence says</h3><ul class='pl'>"
+            + "".join(f"<li>SPY over the next 3 months: ON {bl['ON']['SPY']['fwd3m']:+.1%}, NEUTRAL {bl['NEUTRAL']['SPY']['fwd3m']:+.1%}, "
+                      f"OFF {bl['OFF']['SPY']['fwd3m']:+.1%}"
+                      + (f"; Bitcoin: ON {bl['ON']['BTC-USD']['fwd3m']:+.1%}, OFF {bl['OFF']['BTC-USD']['fwd3m']:+.1%}" if 'BTC-USD' in bl.get('ON', {}) and 'BTC-USD' in bl.get('OFF', {}) else "")
+                      + ".</li>" for _ in [0] if all(L in bl and 'SPY' in bl[L] for L in ('ON', 'NEUTRAL', 'OFF')))
+            + cross + lv +
+            "<li>Stock selection is switched off: in the monthly backtest the best-idea picks didn't beat random picks with the same risk, and "
+            "higher conviction ranked trades slightly <i>worse</i>. <a href='backtest/'>Backtest ↗</a></li></ul>")
+
+def regime_rules_html(R: dict) -> str:
+    step = lambda title, body, open_=False: f"<details class='fold'{' open' if open_ else ''}><summary>{title}</summary>{body}</details>"
+    ul = lambda xs: "<ul class='pl'>" + "".join(f"<li>{x}</li>" for x in xs) + "</ul>"
+    v2_rows = "".join(f"<tr><td>{esc(lab)}</td><td class='mut'>{esc(why)}</td></tr>" for _, lab, why in V2_INPUTS)
+    return ("<div class='rules'><h2 id='rules'>Rules and evidence</h2>"
+            + step("1 · The liquidity regime", ul([
+                f"Model in use: <b>{R.get('model', 'v1')}</b>, chosen by a weekly backtest since 2006 (rank correlation with SPY/QQQ/BTC over the next 3 months).",
+                f"v2: 10 inputs, each scaled by tanh(change ÷ its 3-year standard deviation) and averaged. ON at +{REGIME_V2_ON:.2f} or above, "
+                f"OFF at −{REGIME_V2_ON:.2f} or below, 2 weeks in a row. Data lagged by publication delay (CPI 7 weeks, M2 9, BoJ 6, ECB and NFCI 1).",
+                "v1 (fallback): 6 yes/no votes, ON at +0.4, OFF at −0.4."])
+                + f"<table class='mon'><tr class='hd'><th>Input</th><th>Why it matters</th></tr>{v2_rows}</table>", True)
+            + step("2 · Playbook", ul([
+                f"<b>ON</b>: {STANCE['ON'][2]}", f"<b>NEUTRAL</b>: {STANCE['NEUTRAL'][2]}", f"<b>OFF</b>: {STANCE['OFF'][2]}",
+                "Your positions are checked daily: stop, base / stretch target, a 30-day time stop, and a flag when the regime turns against a position."]))
+            + step("3 · Why stock selection is off", ul([
+                "Monthly backtest 2006–2026 (about 15,000 simulated trades, next-open entry, gap-aware stops, costs): best-idea picks did not beat "
+                "random picks matched on date, direction and volatility; conviction had a slightly negative link to returns (t = −3.2).",
+                "Pre-registered tests passed: trades against the regime lose (clearly); the walk-forward expected-value score ranks trades a little. "
+                "Failed: conviction, CONFIRMED-before-FRESH, and the liquidity change beating its level.",
+                "The engine is kept, not deleted: set the repository variable MODE to <code>full</code> to switch it back on. "
+                "<a href='backtest/'>Full backtest ↗</a>"]))
+            + "<p class='mut' style='font-size:11px'>Generated from data, not investment advice.</p></div>")
+
+def render_regime(R, asof, demo, extras: dict) -> str:
+    evs = extras.get("events", [])
+    near = [f"{n} in {k} day{'s' if k != 1 else ''}" for d_, n, k in evs if k <= EVENT_WINDOW]
+    name, col, what = STANCE[R["label"]]
+    tr = R.get("trend")
+    h = [f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+         f"<title>Liquidity Regime {asof}</title><style>{CSS}</style></head><body><div class='w'>",
+         f"<h1>Liquidity Regime</h1><div class='mut'>As of {asof}{' · DEMO DATA (synthetic, not real markets)' if demo else ''}"
+         " · A market backdrop, not trade signals. Not investment advice.</div>"]
+    g = [f"<div class='card glance' id='glance'><div class='row'><span class='big {R['label']}' style='font-size:26px'>{R['label']}</span>"
+         f"<span>Liquidity score {R['score']:+.2f}"
+         + ("" if tr is None else f" · {'improving' if tr > 0.05 else 'deteriorating' if tr < -0.05 else 'steady'} ({tr:+.2f} in 4 weeks)")
+         + f"</span></div><p style='margin:6px 0'><b style='color:{col}'>{name}:</b> {what}</p>"
+         + monitor_strip(extras.get("monitor", []))]
+    CX = extras.get("crypto")
+    if CX:
+        cr_ = CX["regime"]; colc = {"UPTREND": "ON", "DOWNTREND": "OFF"}.get(cr_["label"], "NEUTRAL")
+        g.append(f"<p>Crypto trend: <span class='{colc}'><b>{cr_['label']}</b></span> · BTC {pct(cr_['vs120'])} vs its 120-day average</p>")
+    if near:
+        g.append(f"<p style='color:#f5c451'>⚠ Event risk: {esc('; '.join(near))}</p>")
+    g.append("</div>")
+    h.append("".join(g))
+    h.append(regime_section(R, evs, "Liquidity regime"))
+    h.append(playbook_html(R, extras.get("bt_summary")))
+    if extras.get("positions_html"):
+        h.append(extras["positions_html"])
+    h.append(monitor_section(extras.get("monitor", []), 1, open_groups=("Global indices", "Rates", "Spreads")))
+    if extras.get("crypto"):
+        h.append(crypto_section(extras.get("crypto"), 2, evs))
+    h.append(regime_rules_html(R))
+    h.append("</div></body></html>")
+    return "".join(h)
 
 # ============================================================================ the rules (last tab)
 def validation_banner() -> str:
@@ -4678,6 +4796,12 @@ def main():
     ap.add_argument("--side", default="long", help="long or short (with --check)")
     a = ap.parse_args()
     migrate_layout(a.out)
+    if MODE == "regime":
+        a.universe, a.no_fundamentals, a.no_options = "core", True, True
+        UNIVERSE[:] = [u for u in UNIVERSE if u[3] != "stock"]       # stock selection off
+    if a.premarket and MODE == "regime":
+        print("Pre-market check skipped: stock selection is off (MODE=regime).")
+        return
     if a.premarket:
         premarket_run(a.out, a.demo, a.force)
         return
@@ -4962,7 +5086,11 @@ def main():
               "radar_html": radar_html(radar_I, radar_S, set(df[df.best_idea | df.next_up].ticker) if not df.empty else set())}
     if not radar_I.empty:
         radar_I.to_csv(os.path.join(data_dir, "radar_industries.csv"), index=False)
-    page = tabify(render(df, R, exits, asof, a.demo, sparks, had_prev, extras),
+    try:
+        extras["bt_summary"] = json.load(open(os.path.join(a.out, "backtest", "summary.json")))
+    except Exception:
+        extras["bt_summary"] = None
+    page = tabify((render_regime(R, asof, a.demo, extras) if MODE == "regime" else render(df, R, exits, asof, a.demo, sparks, had_prev, extras)),
                   f"Generated {dt.datetime.now(NY_TZ).astimezone(ZoneInfo('Asia/Hong_Kong')):%a %d %b %H:%M} Hong Kong time"
                   + (" · ⚠ some data sources failed, see the Markets tab" if R.get("proxy_notes") else ""))
     for path in (report, os.path.join(a.out, "index.html" if a.site else "latest_report.html")):

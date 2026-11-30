@@ -356,6 +356,19 @@ Symbols are converted from Yahoo format (for example `0700.HK` → `HKEX:700`, `
 - The rules are a framework, not a proven system. They haven't been backtested as a stock-selection system. The earlier macro backtest only supports the liquidity and trend parts.
 - This is a research tool, not investment advice.
 
+## Mode: regime only (default)
+
+The monthly backtest found no edge in stock selection, so the report now runs in **regime mode**. It shows:
+- the liquidity regime;
+- a playbook (what each regime meant for SPY, QQQ and BTC over the next 3 months, and what to do with it);
+- the markets monitor;
+- crypto;
+- your private positions.
+
+No stock scan, no best ideas, and no pre-market check. The daily run takes a few minutes instead of over an hour.
+
+To switch the full idea engine back on, set the repository variable `MODE` to `full` (Settings → Secrets and variables → Actions → Variables).
+
 ## Backtest (monthly, v1 vs v2 rules)
 
 `backtest.py` rebuilds the ideas at **every month-end since 2006** using only the data available that day:

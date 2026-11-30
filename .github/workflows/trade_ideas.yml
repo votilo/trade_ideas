@@ -40,6 +40,7 @@ jobs:
           POSITIONS: ${{ secrets.POSITIONS }}
           POSITIONS_PASSWORD: ${{ secrets.POSITIONS_PASSWORD }}
           RULES: ${{ vars.RULES || 'v1' }}
+          MODE: ${{ vars.MODE || 'regime' }}
           REGIME_MODEL: ${{ vars.REGIME_MODEL || 'auto' }}
           CHECK: ${{ github.event.inputs.check }}
           SCHED: ${{ github.event.schedule }}
