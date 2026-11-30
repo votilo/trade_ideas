@@ -1,0 +1,175 @@
+FRED macro history ...
+Prices since 2002-01-01 for the core list (115) ...
+  prices: 114/115 tickers
+Prices since 2002-01-01 for 5959 listed stocks (30-60 minutes) ...
+  ... 1000/5959 tickers, 998 with data
+  ... 2000/5959 tickers, 1994 with data
+  ... 3000/5959 tickers, 2983 with data
+  ... 4000/5959 tickers, 3958 with data
+  ... 5000/5959 tickers, 4941 with data
+  prices: 5886/5959 tickers
+Which stocks ever made the scan? (to limit the SEC downloads) ...
+SEC filings for 2125 stocks (once each) ...
+  0 cached, 2125 to download
+    SEC 200/2125
+    SEC 400/2125
+    SEC 600/2125
+    SEC 800/2125
+    SEC 1000/2125
+    SEC 1200/2125
+    SEC 1400/2125
+    SEC 1600/2125
+    SEC 1800/2125
+    SEC 2000/2125
+  sector/industry for 2140 stocks ...
+    100/2140
+    200/2140
+    300/2140
+    400/2140
+    500/2140
+    600/2140
+    700/2140
+    800/2140
+    900/2140
+    1000/2140
+    1100/2140
+    1200/2140
+    1300/2140
+    1400/2140
+    1500/2140
+    1600/2140
+    1700/2140
+    1800/2140
+    1900/2140
+    2000/2140
+    2100/2140
+CFTC positioning history ...
+/home/runner/work/trade_ideas/trade_ideas/backtest.py:151: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  df["code"] = df["CFTC Contract Market Code"].astype(str).str.strip().str.zfill(6)
+/home/runner/work/trade_ideas/trade_ideas/backtest.py:152: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  df["date"] = pd.to_datetime(df["As of Date in Form YYYY-MM-DD"])
+Year-ends: 2006-12-29, 2007-12-31, 2008-12-31, 2009-12-31, 2010-12-31, 2011-12-30, 2012-12-31, 2013-12-31, 2014-12-31, 2015-12-31, 2016-12-30, 2017-12-29, 2018-12-31, 2019-12-31, 2020-12-31, 2021-12-31, 2022-12-30, 2023-12-29, 2024-12-31, 2025-12-31
+
+=== 2006-12-29 ===
+  regime v2 ON +0.30
+  scan: 422 liquid, 257 trending, 158 shortlisted
+  best: L KBH, L HOG
+
+=== 2007-12-31 ===
+  regime v2 ON +0.39
+  scan: 544 liquid, 415 trending, 200 shortlisted
+  best: L KGC, L BB, L FLEX
+
+=== 2008-12-31 ===
+  regime v2 NEUTRAL +0.17
+  scan: 443 liquid, 359 trending, 200 shortlisted
+  best: 
+
+=== 2009-12-31 ===
+  regime v2 NEUTRAL -0.14
+  scan: 505 liquid, 361 trending, 200 shortlisted
+  best: 
+
+=== 2010-12-31 ===
+  regime v2 NEUTRAL -0.03
+  scan: 537 liquid, 246 trending, 115 shortlisted
+  best: 
+
+=== 2011-12-30 ===
+  regime v2 NEUTRAL +0.22
+  scan: 577 liquid, 463 trending, 186 shortlisted
+  best: L HP, L EL, L ITT
+
+=== 2012-12-31 ===
+  regime v2 NEUTRAL -0.06
+  scan: 581 liquid, 417 trending, 172 shortlisted
+  best: L CAT
+
+=== 2013-12-31 ===
+  regime v2 NEUTRAL -0.00
+  scan: 667 liquid, 361 trending, 178 shortlisted
+  best: 
+
+=== 2014-12-31 ===
+  regime v2 OFF -0.26
+  scan: 739 liquid, 536 trending, 182 shortlisted
+  best: S CVX, S MYGN, S CLH
+
+=== 2015-12-31 ===
+  regime v2 OFF -0.42
+  scan: 787 liquid, 627 trending, 182 shortlisted
+  best: S ACAD, S FLG, S LVS
+
+=== 2016-12-30 ===
+  regime v2 NEUTRAL -0.21
+  scan: 867 liquid, 577 trending, 174 shortlisted
+  best: S PPC, S CCK, S JAZZ
+
+=== 2017-12-29 ===
+  regime v2 NEUTRAL -0.14
+  scan: 946 liquid, 546 trending, 175 shortlisted
+  best: L PODD, L CLF
+
+=== 2018-12-31 ===
+  regime v2 OFF -0.50
+  scan: 1017 liquid, 699 trending, 176 shortlisted
+  best: S QCOM
+
+=== 2019-12-31 ===
+  regime v2 ON +0.59
+  scan: 1009 liquid, 652 trending, 166 shortlisted
+  best: L CRSP, L CHGG, L PEN
+
+=== 2020-12-31 ===
+  regime v2 ON +0.42
+  scan: 1222 liquid, 673 trending, 168 shortlisted
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  best: L FXI, L XLE, L AGIO, L GPUS, L NVAX
+
+=== 2021-12-31 ===
+  regime v2 NEUTRAL -0.14
+  scan: 1370 liquid, 1027 trending, 175 shortlisted
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  best: S NKTR, L FLGT, L ACAD
+
+=== 2022-12-30 ===
+  regime v2 NEUTRAL -0.19
+  scan: 1289 liquid, 1061 trending, 180 shortlisted
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  best: S BTC-USD, S CABO, S NVCR, L HP
+
+=== 2023-12-29 ===
+  regime v2 NEUTRAL +0.25
+  scan: 1405 liquid, 638 trending, 166 shortlisted
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  best: L SI=F, L LMND, L FLNA, L DKNG
+
+=== 2024-12-31 ===
+  regime v2 NEUTRAL -0.17
+  scan: 1600 liquid, 1101 trending, 172 shortlisted
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  best: L ENVX, L BKKT, L FRSH
+
+=== 2025-12-31 ===
+  regime v2 NEUTRAL -0.11
+  scan: 1829 liquid, 1333 trending, 179 shortlisted
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  best: L STOK, L RIGL, L HUT
+
+================ BACKTEST SUMMARY ================
+Best ideas               n=  46 hit 35%  avg win +20.1%  avg loss -11.6%  expectancy -0.60% per trade  target 17% stop 57%  12m -1.9%  beat SPY 37%
+Next up (if triggered)   n=  29 hit 34%  avg win +28.5%  avg loss -11.0%  expectancy +2.62% per trade  target 21% stop 62%  12m +1.7%  beat SPY 48%
+All qualifying           n=1040 hit 44%  avg win +16.5%  avg loss -11.4%  expectancy +0.93% per trade  target 35% stop 52%  12m +3.4%  beat SPY 49%
+Random, same rules       n=1500 hit 40%  expectancy +1.44%
+-- by conviction: 40-59: n=925 exp +0.53% hit 43% | 60-79: n=108 exp +4.37% hit 54% | 80-100: n=7 exp -0.12% hit 29%
+-- by asymmetry: under 2:1: n=390 exp +0.54% hit 46% | 2-3:1: n=259 exp +0.64% hit 39% | 3-5:1: n=301 exp +1.60% hit 47% | over 5:1: n=90 exp +1.19% hit 42%
+-- by regime: NEUTRAL: n=562 exp -1.52% hit 38% | OFF: n=185 exp +2.68% hit 52% | ON: n=293 exp +4.52% hit 52%
+
+Report: docs/backtest/index.html
+job status: success
