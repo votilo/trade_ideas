@@ -1,0 +1,67 @@
+name: Backtest
+
+on:
+  workflow_dispatch:           # "Run workflow" button only - this takes 1-3 hours
+    inputs:
+      years:
+        description: "How many year-ends to test (default 20)"
+        required: false
+        default: "20"
+      regime:
+        description: "Regime model for every year: v2 (what runs live) or v1"
+        required: false
+        default: "v2"
+
+permissions:
+  contents: write
+
+concurrency: trade-ideas       # never runs at the same time as the daily report
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        run: pip install yfinance pandas numpy
+
+      - name: Restore download cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .bt_cache
+          key: bt-cache-${{ github.run_id }}
+          restore-keys: bt-cache-
+
+      - name: Run the backtest
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          BT_REGIME: ${{ github.event.inputs.regime || 'v2' }}
+        run: |
+          set -o pipefail
+          mkdir -p docs/backtest
+          python -u backtest.py --out docs --years "${{ github.event.inputs.years || '20' }}" 2>&1 | tee docs/backtest/run.log
+
+      - name: Keep the download cache for next time
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .bt_cache
+          key: bt-cache-${{ github.run_id }}
+
+      - name: Save results
+        if: always()
+        run: |
+          echo "job status: ${{ job.status }}" >> docs/backtest/run.log
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/backtest
+          git commit -m "Backtest results" || echo "nothing to commit"
+          git pull --rebase
+          git push

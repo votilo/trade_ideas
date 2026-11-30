@@ -50,7 +50,7 @@ If any source fails, the script skips it and carries on. Hong Kong stocks use Ya
    - **Graded strength (0.3–1.0):** a fact that barely passes counts 0.3, one at the top of its class counts 1.0. For stocks, strength is measured against all stocks checked in the same run: next-year EPS up 54% scores near 1.0, up 5% much lower. Each evidence line shows a meter (weak / moderate / strong / very strong). Insider buying counts 1.0 when it's large (2+ insiders incl. CEO/CFO, or $1M+), otherwise 0.6. Other asset classes use full strength. 100 therefore needs 4 agreeing facts that are all very strong (5 for single stocks), and is rare.
    - **Sector fact (stocks):** a half-weight fact for when the stock's sector ETF is Leading the S&P 500, against when it's Lagging (see Sector rotation).
    - When liquidity is mixed, only ideas with their own evidence (stocks, bonds, FX) qualify; index bets need a clear regime.
-   - When conviction ties, the idea with more room relative to its risk ranks first. A stock within 5% of its 52-week high uses a 3× stop-distance target instead of the old high, so breakouts to new highs aren't penalised.
+   - When conviction ties, the idea with the better asymmetry (upside ÷ downside) ranks first.
 4. **Timing state** shows whether the trade is starting now or has already happened:
 
 | State | Meaning | What to do |
@@ -65,7 +65,7 @@ If any source fails, the script skips it and carries on. Hong Kong stocks use Ya
    - **The 50-day cross has a buffer:** a close just a hair over the average doesn't count, and once confirmed, only a close 0.25 ATR back on the other side undoes it. Chop around the line doesn't flip the state or restart the clock. Change it with `CROSS_BUFFER`.
 
 5. **Best ideas** are FRESH or CONFIRMED only, ranked by conviction, with at most 3 stocks and 2 per other asset class. **Next up** shows the strongest EARLY ideas, each with a trigger level.
-6. **Each idea card** shows a 1-year chart, every fact for and against (with strength), the entry, a stop (beyond the 50-day average + 1 ATR), a size that risks 1% of capital, the room left to the 52-week extreme in multiples of risk, **profit targets at 2R and 3R** (R = entry-to-stop distance; also in the TradingView alerts), and what would prove it wrong.
+6. **Each idea card** shows a 1-year chart, every fact for and against (with strength), the entry, a stop (beyond the 50-day average + 1 ATR), a size that risks 1% of capital, its **asymmetry** (e.g. *risk 4% to make 18% → 4.5 : 1*), a base and a stretch target (also in the TradingView alerts), which sources the upside comes from, and what would prove it wrong.
    - **Setup tags** describe entry quality. They don't change the score; the scorecard tracks whether they help:
      - *Held up*: made a higher low while the S&P 500 made a lower low
      - *8/21 cross*: 8-day EMA crossed the 21-day in the idea's direction in the last 10 days
@@ -182,13 +182,51 @@ Notes:
 ### 3. Google Colab: in a browser, no install
 Open colab.research.google.com → File → Upload notebook → `trade_ideas_colab.ipynb`, then run the cells top to bottom. Good for an occasional run from any computer.
 
+## How a best idea is chosen and pitched
+
+Every idea goes through the same process; only ideas that clear all of it become best ideas:
+
+1. **Tradable:** liquid ($20m+ a day). Longs: price $5+, not micro cap. Shorts: $2bn+ market cap, price $10+, short interest under 15% of float (no squeeze-prone or hard-to-borrow names), no Hong Kong shorts. Names that fail stay in "All ideas" with the reason.
+2. **Thesis:** conviction from graded evidence (40+ with 2+ independent facts).
+3. **Timing:** FRESH or CONFIRMED (EARLY ideas go to Next up).
+4. **Asymmetry:** the base upside must be at least **3×** the downside to the stop.
+
+### Where the upside comes from
+
+The target is not a multiple of the stop. It comes from up to four independent sources:
+
+| Source | Level |
+|---|---|
+| Technical | the 52-week high (low for shorts); skipped if price is already within 2% of it, since there's no resistance left |
+| Volatility | the market's own 3-month 1-standard-deviation move |
+| Analysts | the average price target (stocks) |
+| Valuation | forward EPS × the median forward P/E of industry peers (stocks; needs 3+ peers, else the sector) |
+
+**Base target** = the median of the sources that point the right way. **Stretch target** = the best of them, including the 2-standard-deviation move and the analysts' high (low) target. **Asymmetry** = base upside ÷ downside to the stop. At 3 : 1 a trade breaks even if it's right only 25% of the time. The pitch shows that break-even rate next to the market-implied odds, so you can see what the thesis has to beat. For options, the pitch also shows the structure's own payoff at the base target. Credit spreads are flagged as high-probability, not asymmetric.
+5. **Book construction:** best conviction first, max per asset class, **one per industry**, not correlated 0.7+ with ideas already picked, and no new entry in the 3 days before earnings. Slots: 6 / 4 / 3 by regime.
+6. **Regime:** a label needs **2 weeks in a row** beyond its threshold, so one noisy week can't flip the report. Strong, confirmed ideas *against* the regime (longs when it's OFF, shorts when it's ON) are listed separately in the glance box, never forced into the book.
+
+**Each best idea, next-up idea and against-the-regime idea gets a full pitch** (the top one opens first on Today):
+- **The pitch:** a written paragraph: what to do, the case in plain words, why now, stop and target, and the odds.
+- **The case:** every supporting fact with its strength; how many liquidity inputs agree.
+- **Why now:** timing and setup tags.
+- **What's priced in:** analysts' average target vs price, forward P/E against industry peers, short interest, futures positioning, what the 2-year prices (bonds).
+- **Scenarios (3 months):** bull (target first), base (neither), bear (stop first), with **market-implied odds** from a 4,000-path simulation using the options market's implied vol (realised vol if no options), and the P&L at 1% risk. Also the **break-even hit rate** the thesis must beat, and, once the scorecard has 20+ ideas per conviction band, the **real historical hit rate**.
+- **Catalysts:** earnings and FOMC/CPI dates inside 3 months.
+- **Risks:** evidence against, regime conflict, earnings gap risk, extension, beta, crowding, overlap with other picks.
+- **What would change my mind:** the stop, the key facts reversing, liquidity turning, a stale trigger.
+- **How to put it on:** share size for 1% risk (capped at 25% of the account in one position), or the options plan.
+- **Checklist and grade (A/B/C):** thesis, timing, regime fit, asymmetry, tradable, earnings buffer, crowding, independence. Grades are logged, and the scorecard shows whether grade A ideas actually do better.
+
+Tune the rules in `TRADE` near the top of the file.
+
 ## Layout
 
 The report opens on **Today**: the glance box, your positions, what changed (exits first), best ideas and next up. The other tabs hold the reference material: **Markets** (board, liquidity regime and backtest), **Themes** (sector rotation, radar, baskets), **Crypto**, **All ideas** (incl. recent IPOs and unexplained moves) and **Scorecard** (incl. alerts). Links in the glance box jump to the right tab. Idea cards show the 3 strongest facts, the plan and targets; the chart, full evidence and options plan are folded underneath.
 
 ## My positions (private)
 
-Add your own trades and every run checks them: P&L, R multiple, distance to your stop, whether the thesis still holds, and an action (hold / partial profits at 2R or 3R / tighten / exit).
+Add your own trades and every run checks them: P&L, distance to your stop, progress to the base target, whether the thesis still holds, and an action (hold / partial profits at the base target / take most at the stretch target / tighten / exit). Targets come from today's idea if it's in the list, otherwise from the 1σ / 2σ 3-month volatility move.
 
 Format (CSV; only `ticker` and `entry_date` are required):
 ```
@@ -317,3 +355,27 @@ Symbols are converted from Yahoo format (for example `0700.HK` → `HKEX:700`, `
 - The FX rate-gap signal uses OECD monthly 3-month rates, which can arrive 1–2 months late. If they're older than 5 months, the script reports them as stale and leaves them out.
 - The rules are a framework, not a proven system. They haven't been backtested as a stock-selection system. The earlier macro backtest only supports the liquidity and trend parts.
 - This is a research tool, not investment advice.
+
+## Year-end backtest
+
+`backtest.py` checks whether the engine would have worked. At each of the last 20 year-ends it rebuilds the ideas using only data available that day:
+- prices up to that date;
+- FRED data shifted by its publication lag;
+- SEC filings filed by then;
+- CFTC reports released by then;
+- the liquidity regime as it read that week.
+
+It then follows every pick in two ways:
+- **as a trade:** exit on a daily close beyond the stop, at the base target, or after 3 months;
+- **as a 12-month hold:** compared with the S&P 500.
+
+It also runs random picks with the same dates, directions and stop/target distances, to show what the thesis adds beyond the trading rules.
+
+**Run it:** Actions → **Backtest** → Run workflow. It takes 1–3 hours the first time; later runs reuse the SEC download cache. Results go to `docs/backtest/` (open `/backtest/` on your Pages site). The files are `index.html`, `best_ideas.csv`, `all_qualifying.csv`, `years.csv`, `summary.json` and `run.log`.
+
+**Limits:**
+- Analyst revisions and targets, forward P/E, short interest, Finnhub ratings and insider buying can't be rebuilt point-in-time, so they're left out. Stock ideas therefore run on fewer facts than the live engine.
+- SEC data is thin before about 2010.
+- Today's listings only, so delisted companies are missing (survivorship bias: results lean optimistic).
+- No costs or slippage.
+- Settings are today's, and nothing is tuned.

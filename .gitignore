@@ -1,3 +1,4 @@
 docs/.yf_cache/
 __pycache__/
 trade_ideas_output/
+positions.csv
