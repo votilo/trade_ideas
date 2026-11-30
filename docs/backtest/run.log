@@ -1,0 +1,612 @@
+FRED macro history ...
+Prices since 2002-01-01 for the core list (115) ...
+  prices: 114/115 tickers
+Prices since 2002-01-01 for 5959 listed stocks ...
+  ... 1000/5959 tickers, 997 with data
+  ... 2000/5959 tickers, 1993 with data
+  ... 3000/5959 tickers, 2982 with data
+  ... 4000/5959 tickers, 3957 with data
+  ... 5000/5959 tickers, 4940 with data
+  prices: 5882/5959 tickers
+  2121 cached, 0 to download
+CFTC positioning history ...
+/home/runner/work/trade_ideas/trade_ideas/backtest.py:142: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  df["code"] = df["CFTC Contract Market Code"].astype(str).str.strip().str.zfill(6)
+/home/runner/work/trade_ideas/trade_ideas/backtest.py:143: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  df["date"] = pd.to_datetime(df["As of Date in Form YYYY-MM-DD"])
+Volume / volatility series ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: divide by zero encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+250 month-ends: 2006-01-31 to 2026-10-30
+  0 cached, 1 to download
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 2 to download
+  sector/industry for 1 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  2006-06-30: 6/250 months · 57 trades · regime NEUTRAL · v1 best [COR] · v2 best [COR] · 1 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  2006-12-29: 12/250 months · 201 trades · regime ON · v1 best [KBH HOG] · v2 best [KBH HOG] · 1 min
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 1 to download
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  2007-06-29: 18/250 months · 265 trades · regime NEUTRAL · v1 best [IEF] · v2 best [IEF] · 2 min
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+HTTP Error 401: {"finance":{"result":null,"error":{"code":"Unauthorized","description":"User is unable to access this feature - https://bit.ly/yahoo-finance-api-feedback"}}}
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2007-12-31: 24/250 months · 512 trades · regime ON · v1 best [KGC BB FLEX] · v2 best [BB UTHR AES] · 3 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2008-06-30: 30/250 months · 650 trades · regime NEUTRAL · v1 best [IEF] · v2 best [] · 4 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2008-12-31: 36/250 months · 730 trades · regime NEUTRAL · v1 best [] · v2 best [] · 4 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2009-06-30: 42/250 months · 969 trades · regime NEUTRAL · v1 best [] · v2 best [] · 5 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2009-12-31: 48/250 months · 982 trades · regime NEUTRAL · v1 best [] · v2 best [] · 5 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2010-06-30: 54/250 months · 1078 trades · regime NEUTRAL · v1 best [] · v2 best [] · 6 min
+  2010-12-31: 60/250 months · 1154 trades · regime NEUTRAL · v1 best [] · v2 best [FDX] · 6 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2011-06-30: 66/250 months · 1297 trades · regime NEUTRAL · v1 best [BBWI RIG NTAP] · v2 best [RIG TPR DVN SHY] · 6 min
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2011-12-30: 72/250 months · 1533 trades · regime NEUTRAL · v1 best [HP EL ITT] · v2 best [HST EL ISRG] · 7 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2012-06-29: 78/250 months · 1811 trades · regime NEUTRAL · v1 best [JPM RIG VRTX] · v2 best [EQIX ILMN CSCO] · 8 min
+  2012-12-31: 84/250 months · 1944 trades · regime NEUTRAL · v1 best [CAT] · v2 best [CAT AME BA] · 8 min
+  2013-06-28: 90/250 months · 2065 trades · regime NEUTRAL · v1 best [DDD] · v2 best [ONIT TDW DDD] · 8 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2013-12-31: 96/250 months · 2289 trades · regime NEUTRAL · v1 best [] · v2 best [] · 9 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  2014-06-30: 102/250 months · 2449 trades · regime NEUTRAL · v1 best [KSS] · v2 best [SBAC LAZ GILD] · 9 min
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  2014-12-31: 108/250 months · 2738 trades · regime OFF · v1 best [CVX MYGN CLH] · v2 best [PSX FANG TECK] · 10 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2015-06-30: 114/250 months · 2975 trades · regime NEUTRAL · v1 best [VEEV BIIB MTW] · v2 best [SWKS LRCX NFLX] · 11 min
+  0 cached, 1 to download
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2015-12-31: 120/250 months · 3457 trades · regime OFF · v1 best [ACAD FLG LVS] · v2 best [KKR LVS HOG] · 12 min
+  2016-06-30: 126/250 months · 3791 trades · regime NEUTRAL · v1 best [MSFT HOG HAIN] · v2 best [AMN PAYC KSS] · 12 min
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  2016-12-30: 132/250 months · 4150 trades · regime NEUTRAL · v1 best [PPC JAZZ CCK] · v2 best [RRC GPN PNR] · 13 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  2017-06-30: 138/250 months · 4424 trades · regime NEUTRAL · v1 best [BXP MAT HOG] · v2 best [RDN P IONS] · 14 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  2017-12-29: 144/250 months · 4706 trades · regime NEUTRAL · v1 best [PODD CLF] · v2 best [CLF PODD ANET] · 14 min
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  2018-06-29: 150/250 months · 5266 trades · regime OFF · v1 best [QCOM INCY PCG] · v2 best [MIDD FLR PCG] · 15 min
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  2018-12-31: 156/250 months · 5658 trades · regime OFF · v1 best [QCOM] · v2 best [QCOM OLED ENS] · 16 min
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  2019-06-28: 162/250 months · 5956 trades · regime NEUTRAL · v1 best [AMZN URI LPLA] · v2 best [ADNT MKL WH SI=F] · 18 min
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  2019-12-31: 168/250 months · 6552 trades · regime ON · v1 best [CRSP PEN CHGG] · v2 best [INGN PANW PEN] · 18 min
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+  0 cached, 8 to download
+  sector/industry for 8 stocks ...
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 5 to download
+  sector/industry for 5 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 11 to download
+  sector/industry for 11 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2020-06-30: 174/250 months · 7455 trades · regime ON · v1 best [SHY TLT CDLX TOON BYND] · v2 best [TOON BYND XWEL] · 20 min
+  0 cached, 10 to download
+  sector/industry for 10 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2020-12-31: 180/250 months · 8156 trades · regime ON · v1 best [FXI XLE GPUS AGIO NVAX] · v2 best [TDOC TLRY NVAX XLE] · 21 min
+  0 cached, 15 to download
+  sector/industry for 15 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 32 to download
+  sector/industry for 32 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 36 to download
+  sector/industry for 36 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 21 to download
+  sector/industry for 21 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 9 to download
+  sector/industry for 9 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 10 to download
+  sector/industry for 10 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2021-06-30: 186/250 months · 8910 trades · regime NEUTRAL · v1 best [PRPO FCEL LOGI] · v2 best [PRPO CRM LOGI TIP] · 24 min
+  0 cached, 16 to download
+  sector/industry for 16 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 5 to download
+  sector/industry for 5 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 13 to download
+  sector/industry for 13 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 12 to download
+  sector/industry for 12 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2021-12-31: 192/250 months · 9418 trades · regime NEUTRAL · v1 best [NKTR FLGT ACAD] · v2 best [ACAD FLGT EXP TIP] · 25 min
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 8 to download
+  sector/industry for 8 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 5 to download
+  sector/industry for 5 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 6 to download
+  sector/industry for 6 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2022-06-30: 198/250 months · 9996 trades · regime OFF · v1 best [AGIG IONS AON] · v2 best [AON BSY FCEL] · 27 min
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2022-12-30: 204/250 months · 10646 trades · regime NEUTRAL · v1 best [BTC-USD NVCR HP CABO] · v2 best [AXON DVA BTC-USD DLO] · 28 min
+  0 cached, 5 to download
+  sector/industry for 5 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 4 to download
+  sector/industry for 4 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2023-06-30: 210/250 months · 11141 trades · regime NEUTRAL · v1 best [VIR OLN SCI] · v2 best [IEP PYPL GILD] · 29 min
+  0 cached, 6 to download
+  sector/industry for 6 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 1 to download
+  sector/industry for 1 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2023-12-29: 216/250 months · 11693 trades · regime NEUTRAL · v1 best [SI=F DKNG LMND FLNA] · v2 best [CINF ARMK FLNA SI=F] · 31 min
+  0 cached, 6 to download
+  sector/industry for 6 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 7 to download
+  sector/industry for 7 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 6 to download
+  sector/industry for 6 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 5 to download
+  sector/industry for 5 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2024-06-28: 222/250 months · 12419 trades · regime NEUTRAL · v1 best [CYTK DINO IVZ] · v2 best [HST] · 32 min
+  0 cached, 3 to download
+  sector/industry for 3 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 7 to download
+  sector/industry for 7 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 5 to download
+  sector/industry for 5 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 2 to download
+  sector/industry for 2 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 5 to download
+  sector/industry for 5 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2024-12-31: 228/250 months · 12961 trades · regime NEUTRAL · v1 best [ENVX BKKT FRSH] · v2 best [ESTC GRMN ACAD] · 34 min
+  0 cached, 10 to download
+  sector/industry for 10 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 9 to download
+  sector/industry for 9 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 14 to download
+  sector/industry for 14 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 15 to download
+  sector/industry for 15 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 5 to download
+  sector/industry for 5 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 11 to download
+  sector/industry for 11 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2025-06-30: 234/250 months · 13464 trades · regime ON · v1 best [AUDUSD=X ALAB QBTS APP] · v2 best [NXTT ALAB PTCT AUDUSD=X] · 36 min
+  0 cached, 14 to download
+  sector/industry for 14 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 9 to download
+  sector/industry for 9 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 14 to download
+  sector/industry for 14 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 10 to download
+  sector/industry for 10 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 9 to download
+  sector/industry for 9 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2025-12-31: 240/250 months · 14012 trades · regime NEUTRAL · v1 best [STOK RIGL AFRM] · v2 best [ADMA ISRG ATEC] · 37 min
+  0 cached, 22 to download
+  sector/industry for 22 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 14 to download
+  sector/industry for 14 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 36 to download
+  sector/industry for 36 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 25 to download
+  sector/industry for 25 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 29 to download
+  sector/industry for 29 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 23 to download
+  sector/industry for 23 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2026-06-30: 246/250 months · 14531 trades · regime NEUTRAL · v1 best [UMAC HYLN] · v2 best [GEN HYLN UMAC] · 40 min
+  0 cached, 38 to download
+  sector/industry for 38 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 19 to download
+  sector/industry for 19 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 17 to download
+  sector/industry for 17 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  0 cached, 12 to download
+  sector/industry for 12 stocks ...
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py:438: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  2026-10-30: 250/250 months · 14971 trades · regime OFF · v1 best [EMB OC ABCL] · v2 best [COGT SON PRAX] · 42 min
+
+================ MONTHLY BACKTEST SUMMARY (net of costs) ================
+v1 best ideas                      n=  526 mean -0.81% [-2.72%, +1.28%] median -4.8% hit 25% target 14% stop 71%
+v2 best ideas                      n=  622 mean +0.51% [-1.32%, +2.57%] median -4.7% hit 36% target 22% stop 60%
+v1 next up (triggered)             n=  356 mean +0.55% [-1.72%, +3.02%] median -5.9% hit 33% target 19% stop 63%
+v2 next up (triggered)             n=  403 mean +0.54% [-1.01%, +2.16%] median -5.1% hit 35% target 24% stop 62%
+All qualifying (v1)                n=12758 mean +0.14% [-0.82%, +1.09%] median -4.2% hit 40% target 32% stop 55%
+Qualifying, with the regime        n= 4934 mean +1.37% [-0.37%, +3.13%] median -3.3% hit 44% target 36% stop 51%
+Qualifying, NEUTRAL regime         n= 7453 mean -0.40% [-1.47%, +0.83%] median -4.6% hit 38% target 30% stop 57%
+Qualifying, against the regime     n=  371 mean -5.46% [-7.89%, -2.86%] median -8.8% hit 26% target 22% stop 67%
+Random, matched to v1 best         n= 5269 mean +0.36% [-0.53%, +1.33%] median -4.2% hit 28% target 17% stop 69%
+Random, matched to v2 best         n= 6231 mean +0.38% [-0.43%, +1.18%] median -4.2% hit 35% target 22% stop 62%
+-- out of sample (2016+):
+   v1 best ideas                   n=  370 mean -1.16% [-3.78%, +1.81%]
+   v2 best ideas                   n=  391 mean -0.00% [-2.68%, +3.04%]
+   v1 next up (triggered)          n=  240 mean +1.27% [-1.63%, +4.87%]
+   v2 next up (triggered)          n=  257 mean +1.07% [-1.04%, +3.36%]
+   All qualifying (v1)             n= 9709 mean -0.01% [-1.16%, +1.20%]
+   Qualifying, with the regime     n= 4163 mean +1.59% [-0.37%, +3.69%]
+   Qualifying, NEUTRAL regime      n= 5203 mean -0.91% [-2.38%, +0.68%]
+   Qualifying, against the regime  n=  343 mean -5.78% [-8.30%, -2.89%]
+   Random, matched to v1 best      n= 3714 mean +0.10% [-1.07%, +1.31%]
+   Random, matched to v2 best      n= 3929 mean +0.27% [-0.76%, +1.37%]
+-- monthly rank IC: Conviction (v1): -0.040 t=-3.2 (215m) | Conviction (v2, earnings capped): -0.040 t=-3.2 (215m) | Asymmetry (payoff ratio): +0.036 t=+2.4 (215m) | Expected value (v2, walk-forward): +0.043 t=+2.8 (203m) | Volatility (lower = better?): +0.147 t=+8.0 (215m)
+-- v1 book: all: Sharpe -0.18 -1.9%/yr maxDD -63.5% | 2006-15: Sharpe -0.41 -2.5%/yr maxDD -33.6% | 2016+: Sharpe -0.10 -1.4%/yr maxDD -47.8%
+-- v2 book: all: Sharpe +0.14 +0.9%/yr maxDD -24.1% | 2006-15: Sharpe +0.36 +1.5%/yr maxDD -8.8% | 2016+: Sharpe +0.05 +0.4%/yr maxDD -24.1%
+-- Sharpe v2 - v1: all {'diff': np.float64(0.3226482186651844), 'lo': -0.2782293598862087, 'hi': 0.9220681025467566} · 2016+ {'diff': np.float64(0.15405973627570183), 'lo': -0.7169431057447925, 'hi': 0.9881602301105334}
+-- liquidity level vs change: {"SPY": {"all": {"level": 0.13392580377668437, "change": -0.01889443630601812, "n": 248}, "2006-15": {"level": 0.04386415723314119, "change": -0.013355094103757202, "n": 120}, "2016+": {"level": 0.21616919978026006, "change": -0.026345907342977478, "n": 128}}, "QQQ": {"all": {"level": 0.15645578264474908, "change": 0.013673605221460468, "n": 248}, "2006-15": {"level": 0.057705396208069984, "change": -0.01991804986457392, "n": 120}, "2016+": {"level": 0.24645783739241897, "change": 0.04450306720380882, "n": 128}}}
+-- VERDICT primary (v2 Sharpe > v1, 2016+): True · secondary (v2 beats matched random, CI > 0): False
+Report: docs/backtest/index.html
+job status: success
