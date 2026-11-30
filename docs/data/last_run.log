@@ -15,24 +15,22 @@ Downloading CFTC positioning ...
   CFTC: positioning for 23 markets (latest report 17 Nov)
 Rules: v1 · outcome table trained to 2026-11-27 (12708 trades)
 Fetching headlines for 6 instruments ...
-After-hours prices for 17 ideas ...
+After-hours prices for 19 ideas ...
 Prices for 275 past ideas no longer in today's list (exits and scorecard) ...
   prices loaded for 275/275 tickers
 Downloading crypto data (Hyperliquid perps) ...
   crypto candles 25/55
   crypto candles 50/55
 
-Regime: OFF (-0.51) · 27 qualifying ideas · 3 best · 1 next up
-  BEST  FRESH     SHORT EM USD sovereign debt        conviction  50 (2 for/0 against)  entry 91.14  stop 91.93
-  BEST  FRESH     SHORT US small caps                conviction  44 (7 for/2 against)  entry 273.79  stop 283.33
-  BEST  FRESH     SHORT Hong Kong                    conviction  44 (7 for/2 against)  entry 22.42  stop 22.90
-  NEXT  EARLY     SHORT Energy                       conviction  44 (7 for/2 against)  entry 59.38  stop 62.67
-Get out: REAL, BTSG
-Best ideas form 2 separate bets: EMB+IWM | EWH
-Themes just entering gate 2: Biotech (leader REGN), Travel (leader RCL)
+Regime: OFF (-0.52) · 27 qualifying ideas · 3 best · 1 next up
+  BEST  FRESH     SHORT EM USD sovereign debt        conviction  50 (2 for/0 against)  entry 90.86  stop 91.64
+  BEST  FRESH     SHORT UK                           conviction  44 (7 for/2 against)  entry 46.52  stop 47.85
+  BEST  FRESH     SHORT Hong Kong                    conviction  44 (7 for/2 against)  entry 22.37  stop 22.82
+  NEXT  EARLY     SHORT Energy                       conviction  44 (7 for/2 against)  entry 59.43  stop 62.68
+Themes just entering gate 2: Biotech (leader GILD), Travel (leader RCL), Cybersecurity (leader PANW)
 Crypto: DOWNTREND (BTC -20.2% vs MA120) · leaders: VVV, LIT, LINK
 Next events: FOMC decision in 9d, US CPI (Nov) in 10d
 
-Report: /home/runner/work/trade_ideas/trade_ideas/docs/history/trade_ideas_20261130_0813.html
+Report: /home/runner/work/trade_ideas/trade_ideas/docs/history/trade_ideas_20261130_1603.html
 TradingView: /home/runner/work/trade_ideas/trade_ideas/docs/data/tradingview_watchlist.txt (import list) · /home/runner/work/trade_ideas/trade_ideas/docs/data/tradingview_alerts.csv (alert levels)
-Finished: 2026-11-30 08:13:22 UTC · job status: success
+Finished: 2026-11-30 16:04:02 UTC · job status: success
