@@ -1,2 +1,40 @@
-Pre-market check skipped: stock selection is off (MODE=regime).
-Finished: 2026-12-03 16:05:24 UTC · job status: success
+/home/runner/work/trade_ideas/trade_ideas/trade_ideas.py:523: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+  "date": dt.datetime.utcfromtimestamp(r.get("datetime", 0)).strftime("%d %b")} for r in rows[:per] if r.get("headline")]
+/home/runner/work/trade_ideas/trade_ideas/trade_ideas.py:3288: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  r = pd.concat(rets, axis=1).sort_index()
+/home/runner/work/trade_ideas/trade_ideas/trade_ideas.py:3288: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  r = pd.concat(rets, axis=1).sort_index()
+Downloading macro data from FRED ...
+Downloading prices from Yahoo Finance ...
+  retrying 1 tickers one by one ...
+  ! no price data for: USDCNH=X
+  prices loaded for 209/210 tickers
+Downloading Finnhub analyst trends and earnings dates ...
+  Finnhub: analyst trends for 0 stocks, 0 upcoming earnings dates
+Downloading CFTC positioning ...
+  CFTC: positioning for 23 markets (latest report 24 Nov)
+Rules: v1 · outcome table trained to 2026-11-27 (12708 trades)
+Fetching headlines for 6 instruments ...
+After-hours prices for 20 ideas ...
+Prices for 275 past ideas no longer in today's list (exits and scorecard) ...
+  retrying 1 tickers one by one ...
+  prices loaded for 274/275 tickers
+Downloading crypto data (Hyperliquid perps) ...
+  crypto candles 25/56
+  crypto candles 50/56
+
+Regime: OFF (-0.72) · 31 qualifying ideas · 3 best · 2 next up
+  BEST  FRESH     SHORT US small caps                conviction  62 (9 for/0 against)  entry 276.71  stop 285.74
+  BEST  CONFIRMED SHORT Korea                        conviction  62 (9 for/0 against)  entry 155.19  stop 167.24
+  BEST  FRESH     SHORT US investment-grade credit   conviction  50 (2 for/0 against)  entry 102.97  stop 103.73
+  NEXT  EARLY     SHORT Hong Kong                    conviction  62 (9 for/0 against)  entry 22.28  stop 22.81
+  NEXT  EARLY     SHORT Energy                       conviction  62 (9 for/0 against)  entry 59.58  stop 62.41
+Get out: EWJ
+Best ideas form 2 separate bets: IWM+EWY | LQD
+Themes just entering gate 2: Biotech (leader REGN), Travel (leader RCL)
+Crypto: DOWNTREND (BTC -21.5% vs MA120) · leaders: VVV, NEAR, PAXG
+Next events: FOMC decision in 6d, US CPI (Nov) in 7d
+
+Report: /home/runner/work/trade_ideas/trade_ideas/docs/history/trade_ideas_20261203_2143.html
+TradingView: /home/runner/work/trade_ideas/trade_ideas/docs/data/tradingview_watchlist.txt (import list) · /home/runner/work/trade_ideas/trade_ideas/docs/data/tradingview_alerts.csv (alert levels)
+Finished: 2026-12-03 21:43:40 UTC · job status: success
