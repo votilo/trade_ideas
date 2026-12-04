@@ -20,8 +20,8 @@ Prices for 275 past ideas no longer in today's list (exits and scorecard) ...
   retrying 1 tickers one by one ...
   prices loaded for 274/275 tickers
 Downloading crypto data (Hyperliquid perps) ...
-  crypto candles 25/56
-  crypto candles 50/56
+  crypto candles 25/55
+  crypto candles 50/55
 
 Regime: OFF (-0.72) · 31 qualifying ideas · 3 best · 2 next up
   BEST  FRESH     SHORT US small caps                conviction  62 (9 for/0 against)  entry 276.71  stop 285.74
@@ -29,12 +29,11 @@ Regime: OFF (-0.72) · 31 qualifying ideas · 3 best · 2 next up
   BEST  FRESH     SHORT US investment-grade credit   conviction  50 (2 for/0 against)  entry 102.97  stop 103.73
   NEXT  EARLY     SHORT Hong Kong                    conviction  62 (9 for/0 against)  entry 22.28  stop 22.81
   NEXT  EARLY     SHORT Energy                       conviction  62 (9 for/0 against)  entry 59.58  stop 62.41
-Get out: EWJ
 Best ideas form 2 separate bets: IWM+EWY | LQD
 Themes just entering gate 2: Biotech (leader REGN), Travel (leader RCL)
-Crypto: DOWNTREND (BTC -21.5% vs MA120) · leaders: VVV, NEAR, PAXG
-Next events: FOMC decision in 6d, US CPI (Nov) in 7d
+Crypto: DOWNTREND (BTC -29.5% vs MA120) · leaders: NEAR, VVV, ZEC
+Next events: FOMC decision in 5d, US CPI (Nov) in 6d
 
-Report: /home/runner/work/trade_ideas/trade_ideas/docs/history/trade_ideas_20261203_2143.html
+Report: /home/runner/work/trade_ideas/trade_ideas/docs/history/trade_ideas_20261204_1111.html
 TradingView: /home/runner/work/trade_ideas/trade_ideas/docs/data/tradingview_watchlist.txt (import list) · /home/runner/work/trade_ideas/trade_ideas/docs/data/tradingview_alerts.csv (alert levels)
-Finished: 2026-12-03 21:43:40 UTC · job status: success
+Finished: 2026-12-04 11:11:59 UTC · job status: success
