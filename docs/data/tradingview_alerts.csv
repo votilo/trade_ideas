@@ -1,23 +1,15 @@
 symbol,idea,state,conviction,alert,condition,level,meaning
-IEF,LONG US 7-10y Treasuries,CONFIRMED,62,STOP,close crosses down,89.8938,idea is wrong: exit / do not enter
-SPY,SHORT S&P 500,CONFIRMED,52,STOP,close crosses up,763.489,idea is wrong: exit / do not enter
-QQQ,SHORT Nasdaq 100,CONFIRMED,52,STOP,close crosses up,708.1528,idea is wrong: exit / do not enter
-EWJ,SHORT Japan,CONFIRMED,52,STOP,close crosses up,94.0778,idea is wrong: exit / do not enter
-IWM,SHORT US small caps,CONFIRMED,52,STOP,close crosses up,280.3428,idea is wrong: exit / do not enter
-EWU,SHORT UK,FRESH,52,STOP,close crosses up,47.7653,idea is wrong: exit / do not enter
-FXI,SHORT China large caps,CONFIRMED,52,STOP,close crosses up,33.3278,idea is wrong: exit / do not enter
-EWH,SHORT Hong Kong,FRESH,52,STOP,close crosses up,22.6395,idea is wrong: exit / do not enter
-EWG,SHORT Germany,CONFIRMED,52,STOP,close crosses up,41.9233,idea is wrong: exit / do not enter
-EWY,SHORT Korea,CONFIRMED,52,STOP,close crosses up,158.502,idea is wrong: exit / do not enter
-SMH,SHORT Semiconductors,CONFIRMED,52,STOP,close crosses up,533.3355,idea is wrong: exit / do not enter
-XLI,SHORT Industrials,FRESH,52,STOP,close crosses up,170.778,idea is wrong: exit / do not enter
-XLB,SHORT Materials,FRESH,52,STOP,close crosses up,52.2531,idea is wrong: exit / do not enter
-TIP,SHORT US TIPS (inflation-linked),EARLY,50,TRIGGER,close crosses down,104.4539,price now confirms the thesis: idea becomes active
-TIP,SHORT US TIPS (inflation-linked),EARLY,50,TARGET BASE,price crosses down,102.0658,profit target: consider taking partial profits / trailing the stop
-TIP,SHORT US TIPS (inflation-linked),EARLY,50,TARGET STRETCH,price crosses down,99.7324,profit target: consider taking partial profits / trailing the stop
-TIP,SHORT US TIPS (inflation-linked),EARLY,50,STOP,close crosses up,105.1792,idea is wrong: exit / do not enter
-HYG,SHORT US high-yield credit,CONFIRMED,50,STOP,close crosses up,76.621,idea is wrong: exit / do not enter
-EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET BASE,price crosses down,87.0896,profit target: consider taking partial profits / trailing the stop
-EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET STRETCH,price crosses down,84.1891,profit target: consider taking partial profits / trailing the stop
-EMB,SHORT EM USD sovereign debt,CONFIRMED,50,STOP,close crosses up,90.9603,idea is wrong: exit / do not enter
-COMEX:GC1!,SHORT Gold,CONFIRMED,50,STOP,close crosses up,4060.003,idea is wrong: exit / do not enter
+QQQ,SHORT Nasdaq 100,CONFIRMED,51,STOP,close crosses up,702.8954,idea is wrong: exit / do not enter
+IWM,SHORT US small caps,CONFIRMED,51,STOP,close crosses up,279.3603,idea is wrong: exit / do not enter
+XLI,SHORT Industrials,FRESH,51,STOP,close crosses up,170.3258,idea is wrong: exit / do not enter
+XLY,SHORT Consumer discretionary,FRESH,51,STOP,close crosses up,119.0907,idea is wrong: exit / do not enter
+XLB,SHORT Materials,FRESH,51,STOP,close crosses up,52.2424,idea is wrong: exit / do not enter
+TIP,SHORT US TIPS (inflation-linked),EARLY,50,TRIGGER,close crosses down,104.5318,price now confirms the thesis: idea becomes active
+TIP,SHORT US TIPS (inflation-linked),EARLY,50,TARGET BASE,price crosses down,102.2017,profit target: consider taking partial profits / trailing the stop
+TIP,SHORT US TIPS (inflation-linked),EARLY,50,TARGET STRETCH,price crosses down,99.9236,profit target: consider taking partial profits / trailing the stop
+TIP,SHORT US TIPS (inflation-linked),EARLY,50,STOP,close crosses up,105.25,idea is wrong: exit / do not enter
+HYG,SHORT US high-yield credit,CONFIRMED,50,STOP,close crosses up,76.6126,idea is wrong: exit / do not enter
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET BASE,price crosses down,87.0559,profit target: consider taking partial profits / trailing the stop
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET STRETCH,price crosses down,84.1941,profit target: consider taking partial profits / trailing the stop
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,STOP,close crosses up,90.9662,idea is wrong: exit / do not enter
+COMEX:GC1!,SHORT Gold,CONFIRMED,50,STOP,close crosses up,4043.328,idea is wrong: exit / do not enter
