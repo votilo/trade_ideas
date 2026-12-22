@@ -1,26 +1,39 @@
 symbol,idea,state,conviction,alert,condition,level,meaning
-SPY,SHORT S&P 500,CONFIRMED,51,STOP,close crosses up,758.0967,idea is wrong: exit / do not enter
-QQQ,SHORT Nasdaq 100,CONFIRMED,51,STOP,close crosses up,699.6071,idea is wrong: exit / do not enter
-IWM,SHORT US small caps,CONFIRMED,51,STOP,close crosses up,277.6727,idea is wrong: exit / do not enter
-EWJ,SHORT Japan,CONFIRMED,51,STOP,close crosses up,92.7349,idea is wrong: exit / do not enter
-EWU,SHORT UK,CONFIRMED,51,STOP,close crosses up,47.1411,idea is wrong: exit / do not enter
-EWT,SHORT Taiwan,CONFIRMED,51,STOP,close crosses up,91.4324,idea is wrong: exit / do not enter
-EWY,SHORT Korea,CONFIRMED,51,TARGET BASE,price crosses down,85.9376,profit target: consider taking partial profits / trailing the stop
-EWY,SHORT Korea,CONFIRMED,51,TARGET STRETCH,price crosses down,68.13,profit target: consider taking partial profits / trailing the stop
-EWY,SHORT Korea,CONFIRMED,51,STOP,close crosses up,137.9348,idea is wrong: exit / do not enter
-XLK,SHORT Tech sector,CONFIRMED,51,STOP,close crosses up,178.3223,idea is wrong: exit / do not enter
-SMH,SHORT Semiconductors,CONFIRMED,51,STOP,close crosses up,517.6485,idea is wrong: exit / do not enter
-XLI,SHORT Industrials,FRESH,51,STOP,close crosses up,170.0976,idea is wrong: exit / do not enter
-XLB,SHORT Materials,FRESH,51,STOP,close crosses up,52.1899,idea is wrong: exit / do not enter
-TIP,SHORT US TIPS (inflation-linked),FRESH,50,TARGET BASE,price crosses down,102.3172,profit target: consider taking partial profits / trailing the stop
-TIP,SHORT US TIPS (inflation-linked),FRESH,50,TARGET STRETCH,price crosses down,100.1321,profit target: consider taking partial profits / trailing the stop
-TIP,SHORT US TIPS (inflation-linked),FRESH,50,STOP,close crosses up,105.0939,idea is wrong: exit / do not enter
-LQD,SHORT US investment-grade credit,EARLY,50,TRIGGER,close crosses down,102.9797,price now confirms the thesis: idea becomes active
-LQD,SHORT US investment-grade credit,EARLY,50,TARGET BASE,price crosses down,100.2192,profit target: consider taking partial profits / trailing the stop
-LQD,SHORT US investment-grade credit,EARLY,50,TARGET STRETCH,price crosses down,97.2079,profit target: consider taking partial profits / trailing the stop
-LQD,SHORT US investment-grade credit,EARLY,50,STOP,close crosses up,103.8944,idea is wrong: exit / do not enter
-HYG,SHORT US high-yield credit,CONFIRMED,50,TARGET BASE,price crosses down,74.8177,profit target: consider taking partial profits / trailing the stop
-HYG,SHORT US high-yield credit,CONFIRMED,50,TARGET STRETCH,price crosses down,73.4027,profit target: consider taking partial profits / trailing the stop
-HYG,SHORT US high-yield credit,CONFIRMED,50,STOP,close crosses up,76.6214,idea is wrong: exit / do not enter
-EMB,SHORT EM USD sovereign debt,CONFIRMED,50,STOP,close crosses up,90.9628,idea is wrong: exit / do not enter
-COMEX:GC1!,SHORT Gold,CONFIRMED,50,STOP,close crosses up,4013.669,idea is wrong: exit / do not enter
+SPY,SHORT S&P 500,CONFIRMED,51,TARGET BASE,price crosses down,638.7354,profit target: consider taking partial profits / trailing the stop
+SPY,SHORT S&P 500,CONFIRMED,51,TARGET STRETCH,price crosses down,583.6495,profit target: consider taking partial profits / trailing the stop
+SPY,SHORT S&P 500,CONFIRMED,51,STOP,close crosses up,752.072,idea is wrong: exit / do not enter
+QQQ,SHORT Nasdaq 100,CONFIRMED,51,STOP,close crosses up,704.4941,idea is wrong: exit / do not enter
+IWM,SHORT US small caps,CONFIRMED,51,STOP,close crosses up,276.7495,idea is wrong: exit / do not enter
+EWJ,SHORT Japan,CONFIRMED,51,STOP,close crosses up,92.1963,idea is wrong: exit / do not enter
+EWG,SHORT Germany,CONFIRMED,51,STOP,close crosses up,41.5828,idea is wrong: exit / do not enter
+EWU,SHORT UK,FRESH,51,STOP,close crosses up,47.0749,idea is wrong: exit / do not enter
+FXI,SHORT China large caps,CONFIRMED,51,STOP,close crosses up,32.3664,idea is wrong: exit / do not enter
+EWH,SHORT Hong Kong,CONFIRMED,51,STOP,close crosses up,22.5181,idea is wrong: exit / do not enter
+EWT,SHORT Taiwan,CONFIRMED,51,STOP,close crosses up,90.0034,idea is wrong: exit / do not enter
+EWY,SHORT Korea,CONFIRMED,51,TARGET BASE,price crosses down,86.2173,profit target: consider taking partial profits / trailing the stop
+EWY,SHORT Korea,CONFIRMED,51,TARGET STRETCH,price crosses down,67.4291,profit target: consider taking partial profits / trailing the stop
+EWY,SHORT Korea,CONFIRMED,51,STOP,close crosses up,135.8485,idea is wrong: exit / do not enter
+EWZ,SHORT Brazil,CONFIRMED,51,STOP,close crosses up,33.3687,idea is wrong: exit / do not enter
+XLK,SHORT Tech sector,CONFIRMED,51,STOP,close crosses up,177.0487,idea is wrong: exit / do not enter
+SMH,SHORT Semiconductors,CONFIRMED,51,STOP,close crosses up,508.1705,idea is wrong: exit / do not enter
+XLF,SHORT Financials,EARLY,51,TRIGGER,close crosses down,53.9541,price now confirms the thesis: idea becomes active
+XLF,SHORT Financials,EARLY,51,TARGET BASE,price crosses down,48.1292,profit target: consider taking partial profits / trailing the stop
+XLF,SHORT Financials,EARLY,51,TARGET STRETCH,price crosses down,44.6936,profit target: consider taking partial profits / trailing the stop
+XLF,SHORT Financials,EARLY,51,STOP,close crosses up,55.7732,idea is wrong: exit / do not enter
+XLE,SHORT Energy,EARLY,51,TRIGGER,close crosses down,59.5204,price now confirms the thesis: idea becomes active
+XLE,SHORT Energy,EARLY,51,TARGET BASE,price crosses down,47.2151,profit target: consider taking partial profits / trailing the stop
+XLE,SHORT Energy,EARLY,51,TARGET STRETCH,price crosses down,42.5257,profit target: consider taking partial profits / trailing the stop
+XLE,SHORT Energy,EARLY,51,STOP,close crosses up,62.0282,idea is wrong: exit / do not enter
+XLB,SHORT Materials,FRESH,51,STOP,close crosses up,51.6816,idea is wrong: exit / do not enter
+TIP,SHORT US TIPS (inflation-linked),FRESH,50,STOP,close crosses up,105.0429,idea is wrong: exit / do not enter
+LQD,SHORT US investment-grade credit,EARLY,50,TRIGGER,close crosses down,102.603,price now confirms the thesis: idea becomes active
+LQD,SHORT US investment-grade credit,EARLY,50,TARGET BASE,price crosses down,99.8544,profit target: consider taking partial profits / trailing the stop
+LQD,SHORT US investment-grade credit,EARLY,50,TARGET STRETCH,price crosses down,97.0151,profit target: consider taking partial profits / trailing the stop
+LQD,SHORT US investment-grade credit,EARLY,50,STOP,close crosses up,103.4707,idea is wrong: exit / do not enter
+HYG,SHORT US high-yield credit,EARLY,50,TRIGGER,close crosses down,75.8906,price now confirms the thesis: idea becomes active
+HYG,SHORT US high-yield credit,EARLY,50,TARGET BASE,price crosses down,74.4482,profit target: consider taking partial profits / trailing the stop
+HYG,SHORT US high-yield credit,EARLY,50,TARGET STRETCH,price crosses down,73.0332,profit target: consider taking partial profits / trailing the stop
+HYG,SHORT US high-yield credit,EARLY,50,STOP,close crosses up,76.3576,idea is wrong: exit / do not enter
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET BASE,price crosses down,86.9406,profit target: consider taking partial profits / trailing the stop
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET STRETCH,price crosses down,84.2755,profit target: consider taking partial profits / trailing the stop
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,STOP,close crosses up,90.4681,idea is wrong: exit / do not enter
