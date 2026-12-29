@@ -1,35 +1,34 @@
 symbol,idea,state,conviction,alert,condition,level,meaning
-QQQ,SHORT Nasdaq 100,EARLY,66,TRIGGER,close crosses down,668.1834,price now confirms the thesis: idea becomes active
-QQQ,SHORT Nasdaq 100,EARLY,66,TARGET BASE,price crosses down,558.0745,profit target: consider taking partial profits / trailing the stop
-QQQ,SHORT Nasdaq 100,EARLY,66,TARGET STRETCH,price crosses down,473.8729,profit target: consider taking partial profits / trailing the stop
-QQQ,SHORT Nasdaq 100,EARLY,66,STOP,close crosses up,696.8286,idea is wrong: exit / do not enter
-LQD,SHORT US investment-grade credit,EARLY,50,TRIGGER,close crosses down,102.713,price now confirms the thesis: idea becomes active
-LQD,SHORT US investment-grade credit,EARLY,50,TARGET BASE,price crosses down,99.9691,profit target: consider taking partial profits / trailing the stop
-LQD,SHORT US investment-grade credit,EARLY,50,TARGET STRETCH,price crosses down,97.3575,profit target: consider taking partial profits / trailing the stop
-LQD,SHORT US investment-grade credit,EARLY,50,STOP,close crosses up,103.5069,idea is wrong: exit / do not enter
-HYG,SHORT US high-yield credit,EARLY,50,TRIGGER,close crosses down,75.9221,price now confirms the thesis: idea becomes active
-HYG,SHORT US high-yield credit,EARLY,50,TARGET BASE,price crosses down,74.5238,profit target: consider taking partial profits / trailing the stop
-HYG,SHORT US high-yield credit,EARLY,50,TARGET STRETCH,price crosses down,73.1512,profit target: consider taking partial profits / trailing the stop
-HYG,SHORT US high-yield credit,EARLY,50,STOP,close crosses up,76.3204,idea is wrong: exit / do not enter
-EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET BASE,price crosses down,87.3632,profit target: consider taking partial profits / trailing the stop
-EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET STRETCH,price crosses down,84.8414,profit target: consider taking partial profits / trailing the stop
-EMB,SHORT EM USD sovereign debt,CONFIRMED,50,STOP,close crosses up,90.4055,idea is wrong: exit / do not enter
-TIP,SHORT US TIPS (inflation-linked),FRESH,50,STOP,close crosses up,105.0486,idea is wrong: exit / do not enter
-IWM,SHORT US small caps,CONFIRMED,41,STOP,close crosses up,275.5418,idea is wrong: exit / do not enter
-EWJ,SHORT Japan,CONFIRMED,41,TARGET BASE,price crosses down,79.4241,profit target: consider taking partial profits / trailing the stop
-EWJ,SHORT Japan,CONFIRMED,41,TARGET STRETCH,price crosses down,69.5628,profit target: consider taking partial profits / trailing the stop
-EWJ,SHORT Japan,CONFIRMED,41,STOP,close crosses up,91.7148,idea is wrong: exit / do not enter
-FXI,SHORT China large caps,CONFIRMED,41,STOP,close crosses up,32.3427,idea is wrong: exit / do not enter
-EWZ,SHORT Brazil,CONFIRMED,41,STOP,close crosses up,32.5863,idea is wrong: exit / do not enter
-EWY,SHORT Korea,CONFIRMED,41,STOP,close crosses up,133.7466,idea is wrong: exit / do not enter
-EWT,SHORT Taiwan,CONFIRMED,41,STOP,close crosses up,87.3999,idea is wrong: exit / do not enter
-EWH,SHORT Hong Kong,FRESH,41,TARGET BASE,price crosses down,20.4126,profit target: consider taking partial profits / trailing the stop
-EWH,SHORT Hong Kong,FRESH,41,TARGET STRETCH,price crosses down,18.3017,profit target: consider taking partial profits / trailing the stop
-EWH,SHORT Hong Kong,FRESH,41,STOP,close crosses up,22.5022,idea is wrong: exit / do not enter
-XLB,SHORT Materials,FRESH,41,STOP,close crosses up,51.5273,idea is wrong: exit / do not enter
-XLE,SHORT Energy,EARLY,41,TRIGGER,close crosses down,59.6232,price now confirms the thesis: idea becomes active
-XLE,SHORT Energy,EARLY,41,TARGET BASE,price crosses down,47.4001,profit target: consider taking partial profits / trailing the stop
-XLE,SHORT Energy,EARLY,41,TARGET STRETCH,price crosses down,42.8492,profit target: consider taking partial profits / trailing the stop
-XLE,SHORT Energy,EARLY,41,STOP,close crosses up,62.0096,idea is wrong: exit / do not enter
-SMH,SHORT Semiconductors,CONFIRMED,41,STOP,close crosses up,495.7526,idea is wrong: exit / do not enter
-XLK,SHORT Tech sector,CONFIRMED,41,STOP,close crosses up,174.4053,idea is wrong: exit / do not enter
+QQQ,SHORT Nasdaq 100,EARLY,67,TRIGGER,close crosses down,667.3313,price now confirms the thesis: idea becomes active
+QQQ,SHORT Nasdaq 100,EARLY,67,TARGET BASE,price crosses down,557.7302,profit target: consider taking partial profits / trailing the stop
+QQQ,SHORT Nasdaq 100,EARLY,67,TARGET STRETCH,price crosses down,473.3176,profit target: consider taking partial profits / trailing the stop
+QQQ,SHORT Nasdaq 100,EARLY,67,STOP,close crosses up,695.1035,idea is wrong: exit / do not enter
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET BASE,price crosses down,87.2983,profit target: consider taking partial profits / trailing the stop
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,TARGET STRETCH,price crosses down,84.7813,profit target: consider taking partial profits / trailing the stop
+EMB,SHORT EM USD sovereign debt,CONFIRMED,50,STOP,close crosses up,90.3603,idea is wrong: exit / do not enter
+HYG,SHORT US high-yield credit,EARLY,50,TRIGGER,close crosses down,75.9304,price now confirms the thesis: idea becomes active
+HYG,SHORT US high-yield credit,EARLY,50,TARGET BASE,price crosses down,74.529,profit target: consider taking partial profits / trailing the stop
+HYG,SHORT US high-yield credit,EARLY,50,TARGET STRETCH,price crosses down,73.1535,profit target: consider taking partial profits / trailing the stop
+HYG,SHORT US high-yield credit,EARLY,50,STOP,close crosses up,76.3228,idea is wrong: exit / do not enter
+LQD,SHORT US investment-grade credit,EARLY,50,TRIGGER,close crosses down,102.7272,price now confirms the thesis: idea becomes active
+LQD,SHORT US investment-grade credit,EARLY,50,TARGET BASE,price crosses down,99.9796,profit target: consider taking partial profits / trailing the stop
+LQD,SHORT US investment-grade credit,EARLY,50,TARGET STRETCH,price crosses down,97.385,profit target: consider taking partial profits / trailing the stop
+LQD,SHORT US investment-grade credit,EARLY,50,STOP,close crosses up,103.5205,idea is wrong: exit / do not enter
+FXI,SHORT China large caps,CONFIRMED,42,STOP,close crosses up,32.1519,idea is wrong: exit / do not enter
+IWM,SHORT US small caps,CONFIRMED,42,STOP,close crosses up,275.2367,idea is wrong: exit / do not enter
+EWJ,SHORT Japan,CONFIRMED,42,STOP,close crosses up,91.3346,idea is wrong: exit / do not enter
+EWY,SHORT Korea,CONFIRMED,42,STOP,close crosses up,132.6347,idea is wrong: exit / do not enter
+EWT,SHORT Taiwan,CONFIRMED,42,STOP,close crosses up,86.8639,idea is wrong: exit / do not enter
+EWH,SHORT Hong Kong,FRESH,42,TARGET BASE,price crosses down,20.3804,profit target: consider taking partial profits / trailing the stop
+EWH,SHORT Hong Kong,FRESH,42,TARGET STRETCH,price crosses down,18.2427,profit target: consider taking partial profits / trailing the stop
+EWH,SHORT Hong Kong,FRESH,42,STOP,close crosses up,22.4823,idea is wrong: exit / do not enter
+EWZ,SHORT Brazil,CONFIRMED,42,STOP,close crosses up,32.2154,idea is wrong: exit / do not enter
+XLE,SHORT Energy,EARLY,42,TRIGGER,close crosses down,59.6546,price now confirms the thesis: idea becomes active
+XLE,SHORT Energy,EARLY,42,TARGET BASE,price crosses down,47.4499,profit target: consider taking partial profits / trailing the stop
+XLE,SHORT Energy,EARLY,42,TARGET STRETCH,price crosses down,42.8492,profit target: consider taking partial profits / trailing the stop
+XLE,SHORT Energy,EARLY,42,STOP,close crosses up,61.9678,idea is wrong: exit / do not enter
+SMH,SHORT Semiconductors,CONFIRMED,42,STOP,close crosses up,493.3898,idea is wrong: exit / do not enter
+XLK,SHORT Tech sector,CONFIRMED,42,STOP,close crosses up,174.0231,idea is wrong: exit / do not enter
+XLB,SHORT Materials,FRESH,42,TARGET BASE,price crosses down,44.5618,profit target: consider taking partial profits / trailing the stop
+XLB,SHORT Materials,FRESH,42,TARGET STRETCH,price crosses down,40.234,profit target: consider taking partial profits / trailing the stop
+XLB,SHORT Materials,FRESH,42,STOP,close crosses up,51.4942,idea is wrong: exit / do not enter
