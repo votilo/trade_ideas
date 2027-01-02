@@ -1,8 +1,8 @@
 ticker,underlying,structure,expiry,legs,net_premium,max_loss_per_contract,max_gain_per_contract,breakeven,contracts_for_1pct,iv,rv,vol,wait_for_trigger
-XLE,XLE,Bear put spread,2027-02-19,Buy 65 put / Sell 45 put,4.7,470.0,1530.0,60.3,2,0.25738908768596347,0.28471918204544755,fair,True
-EMB,EMB,Bear put spread,2027-03-19,Buy 92 put / Sell 88 put,1.2,120.0,280.0,90.8,8,0.09605256711129695,0.07486398362854241,rich,False
-ESTA,ESTA,Bull call spread,2027-02-19,Buy 70 call / Sell 97.5 call,7.43,743.0,2008.0,77.42,1,0.629309915863935,0.5335046766707987,fair,True
-REAL,REAL,Long call,2027-02-19,Buy 12.5 call,1.02,102.0,unlimited,13.53,9,0.7187686333491564,0.8470409289451217,cheap,False
-JBTM,JBTM,Bull call spread,2027-01-15,Buy 120 call / Sell 165 call,7.85,785.0,3715.0,127.85,1,0.44993422212453144,0.3401356411546599,rich,True
-BTSG,BTSG,Long call,2027-02-19,Buy 65 call,5.9,590.0,unlimited,70.9,1,0.4654892447348085,0.5236117875167224,cheap,False
-ARLO,ARLO,Long call,2027-01-15,Buy 13 call,0.8,80.0,unlimited,13.8,12,0.5476350908616935,0.7736882228088325,cheap,True
+QQQ,QQQ,Long put,2027-03-31,Buy 695 put,41.89,4189.0,unlimited,653.11,0,0.22804202675690705,0.30902262849043616,cheap,False
+KVYO,KVYO,Bull call spread,2027-04-16,Buy 19 call / Sell 27.5 call,2.2,220.0,630.0,21.2,4,0.6296069531457528,0.5826611839382752,fair,True
+CGON,CGON,Bull call spread,2027-03-19,Buy 80 call / Sell 105 call,1.32,132.0,2368.0,81.32,7,0.597679929950427,0.4825771446602873,fair,True
+FA,FA,Bull put spread,2027-01-15,Sell 20 put / Buy 17.5 put,0.77,173.0,77.0,19.23,5,0.7333538454391375,0.4299839627062792,rich,True
+CALM,CALM,Bear call spread,2027-02-19,Sell 70 call / Buy 75 call,0.85,415.0,85.0,70.85,2,0.42368883487814013,0.3126295511226751,rich,False
+HCC,HCC,Bull put spread,2027-02-19,Sell 80 put / Buy 70 put,2.1,790.0,210.0,77.9,1,0.6098051769445814,0.38506082564371674,rich,True
+CHYM,CHYM,Bull put spread,2027-02-19,Sell 30 put / Buy 27.5 put,0.68,182.0,68.0,29.32,5,0.5477264901231729,0.4199481645673246,rich,False

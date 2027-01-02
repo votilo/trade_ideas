@@ -1,32 +1,118 @@
 symbol,idea,state,conviction,alert,condition,level,meaning
+CIFR,SHORT Cipher Digital Inc.,FRESH,95,STOP,close crosses up,7.7242,idea is wrong: exit / do not enter
+CALM,SHORT Cal-Maine Foods Inc,FRESH,88,TARGET BASE,price crosses down,52.9411,profit target: consider taking partial profits / trailing the stop
+CALM,SHORT Cal-Maine Foods Inc,FRESH,88,TARGET STRETCH,price crosses down,24.6604,profit target: consider taking partial profits / trailing the stop
+CALM,SHORT Cal-Maine Foods Inc,FRESH,88,STOP,close crosses up,67.5951,idea is wrong: exit / do not enter
+NN,SHORT Nextnav Inc.,FRESH,86,STOP,close crosses up,10.2229,idea is wrong: exit / do not enter
+QBTS,SHORT D-Wave Quantum Inc.,FRESH,72,STOP,close crosses up,10.3517,idea is wrong: exit / do not enter
+TRLV,SHORT Trulieve Cannabis Corp.,FRESH,72,STOP,close crosses up,10.521,idea is wrong: exit / do not enter
+KYMR,"LONG Kymera Therapeutics, Inc.",CONFIRMED,71,STOP,close crosses down,138.147,idea is wrong: exit / do not enter
 QQQ,SHORT Nasdaq 100,FRESH,70,TARGET BASE,price crosses down,555.8534,profit target: consider taking partial profits / trailing the stop
 QQQ,SHORT Nasdaq 100,FRESH,70,TARGET STRETCH,price crosses down,470.4078,profit target: consider taking partial profits / trailing the stop
 QQQ,SHORT Nasdaq 100,FRESH,70,STOP,close crosses up,683.3203,idea is wrong: exit / do not enter
+AESI,SHORT Atlas Energy Solutions Inc.,CONFIRMED,70,STOP,close crosses up,6.712,idea is wrong: exit / do not enter
+ETON,"LONG Eton Pharmaceuticals, Inc.",CONFIRMED,70,STOP,close crosses down,57.4353,idea is wrong: exit / do not enter
+WULF,SHORT Terawulf Inc.,CONFIRMED,69,STOP,close crosses up,12.2092,idea is wrong: exit / do not enter
+NAVN,"LONG Navan, Inc.",CONFIRMED,64,STOP,close crosses down,26.7136,idea is wrong: exit / do not enter
+CGON,"LONG Cg Oncology, Inc.",EARLY,63,TRIGGER,close crosses up,76.858,price now confirms the thesis: idea becomes active
+CGON,"LONG Cg Oncology, Inc.",EARLY,63,TARGET BASE,price crosses up,104.6207,profit target: consider taking partial profits / trailing the stop
+CGON,"LONG Cg Oncology, Inc.",EARLY,63,TARGET STRETCH,price crosses up,150.0,profit target: consider taking partial profits / trailing the stop
+CGON,"LONG Cg Oncology, Inc.",EARLY,63,STOP,close crosses down,70.0471,idea is wrong: exit / do not enter
+KNSA,"LONG Kiniksa Pharmaceuticals International, Plc",CONFIRMED,63,STOP,close crosses down,93.5813,idea is wrong: exit / do not enter
+IDCC,"SHORT Interdigital, Inc.",CONFIRMED,62,STOP,close crosses up,290.1061,idea is wrong: exit / do not enter
+CHYM,"LONG Chime Financial, Inc.",CONFIRMED,61,TARGET BASE,price crosses up,40.4755,profit target: consider taking partial profits / trailing the stop
+CHYM,"LONG Chime Financial, Inc.",CONFIRMED,61,TARGET STRETCH,price crosses up,55.0,profit target: consider taking partial profits / trailing the stop
+CHYM,"LONG Chime Financial, Inc.",CONFIRMED,61,STOP,close crosses down,30.929,idea is wrong: exit / do not enter
+QCOM,SHORT Qualcomm Inc/De,CONFIRMED,61,STOP,close crosses up,172.0246,idea is wrong: exit / do not enter
+STNE,SHORT Stoneco Ltd.,CONFIRMED,61,STOP,close crosses up,8.0343,idea is wrong: exit / do not enter
+VCEL,LONG Vericel Corp,CONFIRMED,59,STOP,close crosses down,54.3927,idea is wrong: exit / do not enter
+TFX,LONG Teleflex Inc,CONFIRMED,59,STOP,close crosses down,153.2343,idea is wrong: exit / do not enter
+CLF,LONG Cleveland-Cliffs Inc.,FRESH,59,STOP,close crosses down,11.7335,idea is wrong: exit / do not enter
+FROG,LONG Jfrog Ltd,CONFIRMED,58,STOP,close crosses down,101.5393,idea is wrong: exit / do not enter
+MPWR,"LONG Monolithic Power Systems, Inc.",CONFIRMED,58,STOP,close crosses down,1245.0681,idea is wrong: exit / do not enter
+ZETA,LONG Zeta Global Holdings Corp.,CONFIRMED,57,STOP,close crosses down,32.5447,idea is wrong: exit / do not enter
+REGN,"LONG Regeneron Pharmaceuticals, Inc.",CONFIRMED,57,STOP,close crosses down,941.9478,idea is wrong: exit / do not enter
+U,LONG Unity Software Inc.,CONFIRMED,56,STOP,close crosses down,45.5432,idea is wrong: exit / do not enter
+HCC,"LONG Warrior Met Coal, Inc.",EARLY,56,TRIGGER,close crosses up,87.0972,price now confirms the thesis: idea becomes active
+HCC,"LONG Warrior Met Coal, Inc.",EARLY,56,TARGET BASE,price crosses up,106.2821,profit target: consider taking partial profits / trailing the stop
+HCC,"LONG Warrior Met Coal, Inc.",EARLY,56,TARGET STRETCH,price crosses up,129.6929,profit target: consider taking partial profits / trailing the stop
+HCC,"LONG Warrior Met Coal, Inc.",EARLY,56,STOP,close crosses down,81.4517,idea is wrong: exit / do not enter
+YOU,"LONG Clear Secure, Inc.",CONFIRMED,56,STOP,close crosses down,49.8523,idea is wrong: exit / do not enter
+KVYO,"LONG Klaviyo, Inc.",EARLY,56,TRIGGER,close crosses up,21.4375,price now confirms the thesis: idea becomes active
+KVYO,"LONG Klaviyo, Inc.",EARLY,56,TARGET BASE,price crosses up,27.8254,profit target: consider taking partial profits / trailing the stop
+KVYO,"LONG Klaviyo, Inc.",EARLY,56,TARGET STRETCH,price crosses up,38.0,profit target: consider taking partial profits / trailing the stop
+KVYO,"LONG Klaviyo, Inc.",EARLY,56,STOP,close crosses down,19.358,idea is wrong: exit / do not enter
+REAL,"LONG Therealreal, Inc.",CONFIRMED,55,STOP,close crosses down,11.562,idea is wrong: exit / do not enter
+SPHR,LONG Sphere Entertainment Co.,CONFIRMED,55,STOP,close crosses down,121.9145,idea is wrong: exit / do not enter
+P,"LONG Everpure, Inc.",CONFIRMED,54,STOP,close crosses down,109.6415,idea is wrong: exit / do not enter
+AVGO,LONG Broadcom Inc.,CONFIRMED,54,STOP,close crosses down,326.3802,idea is wrong: exit / do not enter
+TPC,LONG Tutor Perini Corp,CONFIRMED,53,STOP,close crosses down,89.5209,idea is wrong: exit / do not enter
+MSGK,LONG Msg Knickerbockers Corp.,CONFIRMED,52,STOP,close crosses down,310.6223,idea is wrong: exit / do not enter
+ABBV,LONG Abbvie Inc.,FRESH,52,STOP,close crosses down,283.0055,idea is wrong: exit / do not enter
+LOAR,LONG Loar Holdings Inc.,CONFIRMED,51,STOP,close crosses down,69.3663,idea is wrong: exit / do not enter
+ARLO,"LONG Arlo Technologies, Inc.",CONFIRMED,51,STOP,close crosses down,12.9645,idea is wrong: exit / do not enter
+FA,LONG First Advantage Corp,EARLY,51,TRIGGER,close crosses up,21.668,price now confirms the thesis: idea becomes active
+FA,LONG First Advantage Corp,EARLY,51,TARGET BASE,price crosses up,27.3762,profit target: consider taking partial profits / trailing the stop
+FA,LONG First Advantage Corp,EARLY,51,TARGET STRETCH,price crosses up,34.0,profit target: consider taking partial profits / trailing the stop
+FA,LONG First Advantage Corp,EARLY,51,STOP,close crosses down,20.1049,idea is wrong: exit / do not enter
+LB,LONG Landbridge Corp,FRESH,51,STOP,close crosses down,72.2558,idea is wrong: exit / do not enter
+BTSG,"LONG Brightspring Health Services, Inc.",CONFIRMED,51,STOP,close crosses down,63.3006,idea is wrong: exit / do not enter
+PRVA,"LONG Privia Health Group, Inc.",CONFIRMED,51,STOP,close crosses down,24.2881,idea is wrong: exit / do not enter
+ARQT,"LONG Arcutis Biotherapeutics, Inc.",CONFIRMED,50,STOP,close crosses down,29.278,idea is wrong: exit / do not enter
 HYG,SHORT US high-yield credit,FRESH,50,STOP,close crosses up,76.21,idea is wrong: exit / do not enter
+NBIX,LONG Neurocrine Biosciences Inc,CONFIRMED,50,STOP,close crosses down,153.537,idea is wrong: exit / do not enter
+CVX,LONG Chevron Corp,FRESH,49,STOP,close crosses down,209.0512,idea is wrong: exit / do not enter
+VECO,SHORT Veeco Instruments Inc,CONFIRMED,49,STOP,close crosses up,40.5784,idea is wrong: exit / do not enter
+TNK,LONG Teekay Tankers Ltd.,CONFIRMED,48,STOP,close crosses down,88.0587,idea is wrong: exit / do not enter
+CRWD,"LONG Crowdstrike Holdings, Inc.",FRESH,48,STOP,close crosses down,227.6751,idea is wrong: exit / do not enter
+AMGN,LONG Amgen Inc,CONFIRMED,48,STOP,close crosses down,455.0798,idea is wrong: exit / do not enter
+SNAP,LONG Snap Inc,FRESH,48,STOP,close crosses down,5.2317,idea is wrong: exit / do not enter
+GEO,LONG Geo Group Inc,CONFIRMED,47,STOP,close crosses down,30.2136,idea is wrong: exit / do not enter
+FMX,SHORT Mexican Economic Development Inc,CONFIRMED,47,STOP,close crosses up,128.3933,idea is wrong: exit / do not enter
+PACS,"LONG Pacs Group, Inc.",CONFIRMED,47,STOP,close crosses down,46.3545,idea is wrong: exit / do not enter
+HQY,"LONG Healthequity, Inc.",FRESH,47,STOP,close crosses down,97.6779,idea is wrong: exit / do not enter
+PCOR,"LONG Procore Technologies, Inc.",CONFIRMED,46,STOP,close crosses down,71.0163,idea is wrong: exit / do not enter
+LQDA,LONG Liquidia Corp,CONFIRMED,46,STOP,close crosses down,53.0287,idea is wrong: exit / do not enter
+RELY,"LONG Remitly Global, Inc.",CONFIRMED,46,STOP,close crosses down,23.0606,idea is wrong: exit / do not enter
+HEI,LONG Heico Corp,CONFIRMED,46,STOP,close crosses down,323.628,idea is wrong: exit / do not enter
+HKEX:1810,SHORT Xiaomi,CONFIRMED,46,STOP,close crosses up,27.3002,idea is wrong: exit / do not enter
+LPG,LONG Dorian Lpg Ltd.,FRESH,46,STOP,close crosses down,46.3322,idea is wrong: exit / do not enter
+EWJ,SHORT Japan,CONFIRMED,45,STOP,close crosses up,91.1816,idea is wrong: exit / do not enter
 SPY,SHORT S&P 500,FRESH,45,STOP,close crosses up,744.5362,idea is wrong: exit / do not enter
 IWM,SHORT US small caps,CONFIRMED,45,STOP,close crosses up,274.7933,idea is wrong: exit / do not enter
-EWG,SHORT Germany,FRESH,45,STOP,close crosses up,41.461,idea is wrong: exit / do not enter
-EWJ,SHORT Japan,CONFIRMED,45,STOP,close crosses up,91.1816,idea is wrong: exit / do not enter
-FXI,SHORT China large caps,CONFIRMED,45,STOP,close crosses up,32.3878,idea is wrong: exit / do not enter
-EWH,SHORT Hong Kong,FRESH,45,TARGET BASE,price crosses down,20.4719,profit target: consider taking partial profits / trailing the stop
-EWH,SHORT Hong Kong,FRESH,45,TARGET STRETCH,price crosses down,18.5014,profit target: consider taking partial profits / trailing the stop
-EWH,SHORT Hong Kong,FRESH,45,STOP,close crosses up,22.5142,idea is wrong: exit / do not enter
-EWT,SHORT Taiwan,CONFIRMED,45,STOP,close crosses up,85.3034,idea is wrong: exit / do not enter
-EWU,SHORT UK,FRESH,45,STOP,close crosses up,46.8899,idea is wrong: exit / do not enter
-EWY,SHORT Korea,CONFIRMED,45,STOP,close crosses up,131.5331,idea is wrong: exit / do not enter
-INDA,SHORT India,EARLY,45,TRIGGER,close crosses down,49.2366,price now confirms the thesis: idea becomes active
-INDA,SHORT India,EARLY,45,TARGET BASE,price crosses down,45.4189,profit target: consider taking partial profits / trailing the stop
-INDA,SHORT India,EARLY,45,TARGET STRETCH,price crosses down,42.2833,profit target: consider taking partial profits / trailing the stop
-INDA,SHORT India,EARLY,45,STOP,close crosses up,50.1296,idea is wrong: exit / do not enter
-XLK,SHORT Tech sector,CONFIRMED,45,STOP,close crosses up,171.5805,idea is wrong: exit / do not enter
-EWZ,SHORT Brazil,CONFIRMED,45,STOP,close crosses up,31.5459,idea is wrong: exit / do not enter
-SMH,SHORT Semiconductors,CONFIRMED,45,STOP,close crosses up,485.8997,idea is wrong: exit / do not enter
-XLF,SHORT Financials,EARLY,45,TRIGGER,close crosses down,54.1944,price now confirms the thesis: idea becomes active
-XLF,SHORT Financials,EARLY,45,TARGET BASE,price crosses down,48.2381,profit target: consider taking partial profits / trailing the stop
-XLF,SHORT Financials,EARLY,45,TARGET STRETCH,price crosses down,44.8908,profit target: consider taking partial profits / trailing the stop
-XLF,SHORT Financials,EARLY,45,STOP,close crosses up,55.6879,idea is wrong: exit / do not enter
-XLY,SHORT Consumer discretionary,EARLY,45,TRIGGER,close crosses down,115.1246,price now confirms the thesis: idea becomes active
-XLY,SHORT Consumer discretionary,EARLY,45,TARGET BASE,price crosses down,103.4429,profit target: consider taking partial profits / trailing the stop
-XLY,SHORT Consumer discretionary,EARLY,45,TARGET STRETCH,price crosses down,91.0423,profit target: consider taking partial profits / trailing the stop
-XLY,SHORT Consumer discretionary,EARLY,45,STOP,close crosses up,118.6575,idea is wrong: exit / do not enter
 XLB,SHORT Materials,FRESH,45,STOP,close crosses up,51.4346,idea is wrong: exit / do not enter
+SMH,SHORT Semiconductors,CONFIRMED,45,STOP,close crosses up,485.8997,idea is wrong: exit / do not enter
+XLK,SHORT Tech sector,CONFIRMED,45,STOP,close crosses up,171.5805,idea is wrong: exit / do not enter
+FXI,SHORT China large caps,CONFIRMED,45,STOP,close crosses up,32.3878,idea is wrong: exit / do not enter
+DUOL,"LONG Duolingo, Inc.",CONFIRMED,45,STOP,close crosses down,148.7037,idea is wrong: exit / do not enter
+EWY,SHORT Korea,CONFIRMED,45,STOP,close crosses up,131.5331,idea is wrong: exit / do not enter
+EWT,SHORT Taiwan,CONFIRMED,45,STOP,close crosses up,85.3034,idea is wrong: exit / do not enter
+EWH,SHORT Hong Kong,FRESH,45,STOP,close crosses up,22.5142,idea is wrong: exit / do not enter
+NAMS,SHORT Newamsterdam Pharma Co N.V.,FRESH,45,STOP,close crosses up,23.2335,idea is wrong: exit / do not enter
+NVTS,SHORT Navitas Semiconductor Corp,CONFIRMED,45,STOP,close crosses up,8.3899,idea is wrong: exit / do not enter
+EWU,SHORT UK,FRESH,45,STOP,close crosses up,46.8899,idea is wrong: exit / do not enter
+EWG,SHORT Germany,FRESH,45,STOP,close crosses up,41.461,idea is wrong: exit / do not enter
+EWZ,SHORT Brazil,CONFIRMED,45,STOP,close crosses up,31.5459,idea is wrong: exit / do not enter
+LMT,LONG Lockheed Martin Corp,FRESH,45,STOP,close crosses down,591.3805,idea is wrong: exit / do not enter
+OKTA,"LONG Okta, Inc.",CONFIRMED,45,STOP,close crosses down,192.7546,idea is wrong: exit / do not enter
+PCTY,LONG Paylocity Holding Corp,FRESH,45,STOP,close crosses down,172.4149,idea is wrong: exit / do not enter
+EQIX,LONG Equinix Inc,FRESH,44,STOP,close crosses down,995.4664,idea is wrong: exit / do not enter
+PTRN,LONG Pattern Group Inc.,CONFIRMED,44,STOP,close crosses down,18.6784,idea is wrong: exit / do not enter
+PAY,"LONG Paymentus Holdings, Inc.",CONFIRMED,44,STOP,close crosses down,32.59,idea is wrong: exit / do not enter
+ATRC,"LONG Atricure, Inc.",CONFIRMED,44,STOP,close crosses down,54.3882,idea is wrong: exit / do not enter
+XMTR,"LONG Xometry, Inc.",FRESH,44,STOP,close crosses down,104.3545,idea is wrong: exit / do not enter
+DE,SHORT Deere & Co,FRESH,43,STOP,close crosses up,659.843,idea is wrong: exit / do not enter
+BBIO,"LONG Bridgebio Pharma, Inc.",CONFIRMED,43,STOP,close crosses down,79.904,idea is wrong: exit / do not enter
+ABSI,SHORT Absci Corp,FRESH,43,STOP,close crosses up,10.3978,idea is wrong: exit / do not enter
+TOST,"LONG Toast, Inc.",FRESH,43,STOP,close crosses down,31.6228,idea is wrong: exit / do not enter
+HKEX:388,SHORT HKEX,CONFIRMED,42,STOP,close crosses up,371.906,idea is wrong: exit / do not enter
+ROIV,LONG Roivant Sciences Ltd.,CONFIRMED,42,STOP,close crosses down,39.7863,idea is wrong: exit / do not enter
+SHOP,LONG Shopify Inc.,FRESH,42,STOP,close crosses down,146.9159,idea is wrong: exit / do not enter
+JOYY,LONG Joyy Inc.,FRESH,42,STOP,close crosses down,77.3762,idea is wrong: exit / do not enter
+RDN,LONG Radian Group Inc,CONFIRMED,42,STOP,close crosses down,35.6406,idea is wrong: exit / do not enter
+OUT,LONG Outfront Media Inc.,CONFIRMED,42,STOP,close crosses down,31.7253,idea is wrong: exit / do not enter
+TGTX,"LONG Tg Therapeutics, Inc.",CONFIRMED,41,STOP,close crosses down,61.387,idea is wrong: exit / do not enter
+QLYS,"LONG Qualys, Inc.",CONFIRMED,41,STOP,close crosses down,201.4294,idea is wrong: exit / do not enter
+IDXX,LONG Idexx Laboratories Inc /De,CONFIRMED,41,STOP,close crosses down,669.4142,idea is wrong: exit / do not enter
+NXPI,LONG Nxp Semiconductors N.V.,FRESH,40,STOP,close crosses down,244.2148,idea is wrong: exit / do not enter
+LFST,"LONG Lifestance Health Group, Inc.",CONFIRMED,40,STOP,close crosses down,13.3117,idea is wrong: exit / do not enter
